@@ -4,9 +4,10 @@
    in config.js), hold OK has its options (watchCardMenu). The row closes when the focus moves on along that row or above it. Read when
    Home is shown and every minute while it is; Customize > Continue watching switches it off. ---------- */
 /* where a card comes from, named on it (a card of ShowsApp's channel says it plays next), and the apps that show it */
-var SOURCE_NAMES = { showsapp: 'ShowsApp', plex: 'Plex', stremio: 'Stremio', disney: 'Disney+' },
+var SHOWSAPP_APP = 'com.example.showsapp',
+  SOURCE_NAMES = { showsapp: 'ShowsApp', plex: 'Plex', stremio: 'Stremio', disney: 'Disney+' },
   SOURCE_APPS = {
-    showsapp: ['com.example.showsapp'],
+    showsapp: [SHOWSAPP_APP],
     plex: ['cdp-30', 'com.beb.plxnative'],
     stremio: ['io.strem.tv'],
     disney: ['com.disney.disneyplus-prod'],
