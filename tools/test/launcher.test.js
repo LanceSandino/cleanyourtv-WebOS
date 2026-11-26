@@ -57,6 +57,40 @@ run(async () => {
     'a rebuild measures the rows again'
   );
 
+  // ---- the cards' dimming (cards.js): bright again when Home is shown after standby or an app, not only at a key ----
+  {
+    const src = fs.readFileSync(path.join(root, 'app', 'src', 'js', 'cards.js'), 'utf8'),
+      from = src.indexOf('var cardsIdleT = 0;'),
+      part = src.slice(from, src.indexOf('setInterval(', from));
+    const on = {},
+      cls = {};
+    let fire = null;
+    const doc = {
+      hidden: false,
+      body: { classList: { add: c => (cls[c] = 1), remove: c => delete cls[c] } },
+      addEventListener: (t, fn) => (on[t] = fn),
+    };
+    new Function('document', 'setTimeout', 'clearTimeout', part)(
+      doc,
+      fn => (fire = fn),
+      () => {}
+    );
+    fire();
+    const dim = !!cls['cards-idle'];
+    doc.hidden = true;
+    on.visibilitychange();
+    const still = !!cls['cards-idle'];
+    doc.hidden = false;
+    on.visibilitychange();
+    const shown = !cls['cards-idle'];
+    fire();
+    on.webOSRelaunch();
+    ok(
+      dim && still && shown && !cls['cards-idle'],
+      'dimmed cards are bright again when Home is shown (standby, an app closed) and at the Home key, not when it is hidden'
+    );
+  }
+
   // ---- the clock (clock.js): AM/PM apart for clock.ampm small, and the greeting by the hour ----
   const C = load('clock.js', ['splitTime', 'greetPart', 'greeting'], 'var t = function (s) { return "<" + s + ">"; };\n');
   const P = (a, b) => a.map((v, i) => ({ type: b[i], value: v }));

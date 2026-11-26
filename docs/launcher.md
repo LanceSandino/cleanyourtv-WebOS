@@ -215,7 +215,8 @@ the TV. The Home Assistant cards use the address and the long-lived access token
 Home Assistant is not set up; the TV asks Home Assistant for the states every 30 seconds while Home is shown. The phone page
 offers your entities while you type.
 
-Cards dim after three minutes without a key press and shift by a few pixels every few minutes, so nothing stays in one place on an
+Cards dim after three minutes without a key press (or since Home was last shown: they are bright when the TV wakes or an app
+closes) and shift by a few pixels every few minutes, so nothing stays in one place on an
 OLED panel for hours. How a theme marks its places is in [Themes](themes.md#slots-for-cards).
 
 ## Inputs
