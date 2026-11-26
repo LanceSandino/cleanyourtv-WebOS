@@ -2535,3 +2535,17 @@ commit_ref: "feature/standby-volume-updates (the commit that adds this entry)"
 author: "Lance Sandino (with Claude Code)"
 timestamp: "2026-12-23T04:32:00Z"
 ```
+
+```yaml
+id: CU-20261223-03
+type: fix
+title: "Cards are bright again when the TV wakes or an app closes"
+description: "Ported from upstream (7d8cad9 by larsoss; pull request 293). The three minutes after which cards dim counted from the last key on Home,
+  so they came back dim after standby or an app. They now count from when Home was last shown too."
+impact: low
+affected_modules: ["app/src/js/cards.js", "app/index.html", "docs/launcher.md"]
+related_tests: ["tools/test/launcher.test.js"]
+commit_ref: "feature/standby-volume-updates (the commit that adds this entry)"
+author: "Lance Sandino (with Claude Code)"
+timestamp: "2026-12-23T04:33:00Z"
+```

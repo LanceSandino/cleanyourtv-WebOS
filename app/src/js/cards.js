@@ -469,6 +469,12 @@ function cardsWake() {
   }, 180000);
 }
 document.addEventListener('keydown', cardsWake, true);
+/* Home shown again (the TV switched on from standby, an app closed, the Home key): the timer kept running while Home was hidden, so the
+   cards came back dimmed until a key was pressed; they start bright now, and the minutes count from here */
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden) cardsWake();
+});
+document.addEventListener('webOSRelaunch', cardsWake);
 cardsWake();
 setInterval(function () {
   var b = $('cards');
