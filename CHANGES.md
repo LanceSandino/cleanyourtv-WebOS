@@ -2519,3 +2519,19 @@ commit_ref: "feature/standby-volume-updates (the commit that adds this entry)"
 author: "Lance Sandino (with Claude Code)"
 timestamp: "2026-12-23T04:31:00Z"
 ```
+
+```yaml
+id: CU-20261223-02
+type: fix
+title: "Power-off no longer reboots after LG's AirPlay service crashed on the rescan"
+description: "Ported from upstream (b71a186 by Salih Ergezen; issue 302). rescan-home.sh changes the UI language for a moment, LG's AirPlay service
+  aborts on that on some TVs, and LG runs the crash report's recovery (a reboot) at the next power-off. That one report, made after the
+  rescan began, is removed. The owner's TV had no such report when it was read on 2026-12-23, so this is a precaution there; upstream
+  issue 349 says the reboot still happens on another webOS 25 TV with this fix."
+impact: medium
+affected_modules: ["scripts/10-cleanyourtv-home", "docs/tv-changes.md", "docs/development/internals.md"]
+related_tests: ["tools/test/scripts.test.js"]
+commit_ref: "feature/standby-volume-updates (the commit that adds this entry)"
+author: "Lance Sandino (with Claude Code)"
+timestamp: "2026-12-23T04:32:00Z"
+```

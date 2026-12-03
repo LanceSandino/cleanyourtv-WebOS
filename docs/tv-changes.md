@@ -38,6 +38,9 @@ uninstall. Optional features contact other services only when you switch them on
       the picture of an HDMI input stays), and only where `sam` still reports LG's Home after that, by restarting it. A file
       `home-rescan-off` in the service folder skips the first step. If the TV loses power during that moment, the next boot puts the
       language back (`locale-ui.restore`); while that file is still there (the settings service was not ready), the boot restarts `sam` instead of rescanning.
+      On some TVs LG's AirPlay service crashes on that language change, and LG then reboots at the next power-off instead of going to
+      standby. So the crash report of that one service, made after the change, is removed from `/tmp/var/log/reports/librdx` (in RAM);
+      any other crash report stays.
     - **LG's Home is a native program** (webOS 5 to 23): `home-standin.sh` is **bind-mounted** over that program (its path comes from
       the stock Home's `appinfo.json`, usually `/usr/bin/com.webos.app.home`) and LG's running Home is stopped once. LG's Home
       manifest stays in place and the app manager is not restarted: it starts the stand-in whenever Home is launched. The stand-in

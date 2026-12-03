@@ -71,6 +71,11 @@ card are small and stay single files.
       it restarts `sam` as before and launches Home again; `after-sam.sh` then restarts the services this TV needs after that
       restart (`afterSam`: on webOS before 7 and with a native Home those that keep talking to the old app manager, on webOS 25
       `videooutputd` and `umediaserver`, on webOS 26 `arccontroller` and `umediaserver`; `after-sam-services` replaces the list).
+      `drop_airplay_crash` belongs to the rescan: `/tmp/cleanyourtv-rescan.stamp` is written before it, and in the 15 seconds after it
+      every `RDXDErr2_LunaExecutable*` file in `/tmp/var/log/reports/librdx` that is newer than the stamp and whose crash dump (gzip)
+      has `Cmdline: /usr/palm/applications/airplay/LunaExecutable` is removed. The language change makes that LG service abort on some
+      TVs, and the report makes `tvpowerd` reboot (`rebootToSuspend`, `rebootByFault`) at the next power-off instead of suspending
+      (upstream issue 302, seen there on an OLED65G26LA). Other reports stay for LG's recovery.
     - `standin` (native Home, webOS 5 to 23): `jtool.js exe` finds LG's Home program in the stock `appinfo.json` and the script
       bind-mounts `home-standin.sh` over it, then stops LG's running Home once. `sam` is not restarted and keeps LG's Home manifest,
       so it starts the stand-in for Home. The stand-in sends `wam-launch.json` (written by `stage-home.sh` with `jtool.js wamlaunch`) to

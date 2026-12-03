@@ -1293,6 +1293,64 @@ run(async () => {
         JSON.stringify([took, marked, ran(), left()])
     );
   }
+  // upstream issue 302: the language change of rescan-home.sh makes LG's AirPlay service abort; LG's fault manager keeps that as a crash
+  // report and the next power-off reboots instead of suspending. Only the AirPlay reports made after the rescan began are removed
+  {
+    const bootSh = fs.readFileSync(path.join(root, 'scripts', '10-cleanyourtv-home'), 'utf8');
+    const dropFn = /drop_airplay_crash\(\) \{\n[\s\S]*?\n\}\n/.exec(bootSh);
+    ok(
+      !!dropFn &&
+        /: > \$STAMP\n\s*if \[ ! -e \$L\/home-rescan-off \] && sh \$L\/rescan-home\.sh; then/.test(bootSh) &&
+        /drop_airplay_crash; done/.test(bootSh),
+      'the boot script stamps the start of the rescan and removes the AirPlay crash report it caused, after the rescan'
+    );
+    const R = fs.mkdtempSync(path.join(tmp, 'rdx-')),
+      reports = path.join(R, 'librdx'),
+      stamp = path.join(R, 'stamp'),
+      log = path.join(R, 'log');
+    fs.mkdirSync(reports);
+    const now = Date.now() / 1000;
+    const report = (name, cmdline, at) => {
+      const f = path.join(reports, name);
+      fs.writeFileSync(f, require('zlib').gzipSync('Comm: x\nCmdline: ' + cmdline + '\nPid: 5130\n'));
+      fs.utimesSync(f, at, at);
+    };
+    fs.writeFileSync(stamp, '');
+    fs.utimesSync(stamp, now - 100, now - 100);
+    const name = pid =>
+        'RDXDErr2_LunaExecutable__Linux Crash: LunaExecutable crashes at ^Blibc.so.6 (x+0x5) [0xf3]____LunaExecutable.' + pid + '.gz',
+      airplay = '/usr/palm/applications/airplay/LunaExecutable';
+    report(name(5130), airplay, now - 50); // made after the rescan began: removed
+    report(name(4000), airplay, now - 500); // older than the stamp: stays
+    report(name(4001), '/usr/palm/applications/other/LunaExecutable', now - 50); // another program: stays
+    report('RDXDErr2_iconnectivity____iconnectivity.3740.gz', '/usr/sbin/iconnectivity', now - 50); // not a LunaExecutable: stays
+    // zcat reads a gzip file by any name on the TV (busybox); macOS's own wants .Z
+    const drop = (rdx, st) =>
+      cp.spawnSync(
+        'sh',
+        [
+          '-c',
+          'LOG="' +
+            log +
+            '"; RDX="' +
+            rdx +
+            '"; STAMP="' +
+            st +
+            '"; ' +
+            dropFn[0].replace('zcat "$1"', 'gzip -dc "$1"') +
+            '\ndrop_airplay_crash; drop_airplay_crash',
+        ],
+        { encoding: 'utf8' }
+      );
+    const r = drop(reports, stamp),
+      left = fs.readdirSync(reports).join(' ');
+    ok(
+      r.status === 0 && !/5130/.test(left) && /4000/.test(left) && /4001/.test(left) && /iconnectivity/.test(left),
+      "only the AirPlay crash report made after the rescan began is removed; older ones and other programs' reports stay: " + left
+    );
+    ok(fs.readFileSync(log, 'utf8').split('AirPlay crash report').length === 2, 'the removal is written to the boot log, once');
+    ok(drop(path.join(R, 'none'), path.join(R, 'none2')).status === 0, 'without a stamp or a report folder nothing happens');
+  }
   // the condition of the fast start, run against a folder: a launcher staged as it is passes (also when the service rewrote
   // cytv-token.js since), a launcher file newer than the staging does not
   {
