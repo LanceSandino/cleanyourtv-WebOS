@@ -2502,3 +2502,20 @@ commit_ref: "feature/deps-2026-12-14 (the commit that adds this entry)"
 author: "Lance Sandino (with Claude Code)"
 timestamp: "2026-12-14T22:30:00Z"
 ```
+
+```yaml
+id: CU-20261223-01
+type: fix
+title: "The boot script hands over to the background at once, and a boot that fails in the middle gives LG's Home once"
+description: "Ported from upstream (d0a0f00 by privatepenguinzero, b976478 by lasharor; pull request 325). The Homebrew Channel clears its failsafe
+  flag only when every init.d script has ended, so a TV that went back to standby during the takeover started the next time without
+  any boot script. 10-cleanyourtv-home now starts itself again in the background when init.d runs it; boot-unfinished stands in for the
+  failsafe during the takeover. Added here: /tmp/cleanyourtv-taking-over, for which 15-cleanyourtv-debloat waits (without it the
+  second debloat run looked before Home was replaced and undid the early one), and a hang-up signal also cleans up."
+impact: medium
+affected_modules: ["scripts/10-cleanyourtv-home", "scripts/15-cleanyourtv-debloat", "docs/managing.md", "docs/development/internals.md"]
+related_tests: ["tools/test/scripts.test.js"]
+commit_ref: "feature/standby-volume-updates (the commit that adds this entry)"
+author: "Lance Sandino (with Claude Code)"
+timestamp: "2026-12-23T04:31:00Z"
+```

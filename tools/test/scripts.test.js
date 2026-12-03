@@ -545,11 +545,13 @@ run(async () => {
     const calls = path.join(B, 'calls'),
       mounts = path.join(B, 'mounts'),
       done = path.join(B, 'boot-done'),
-      early = path.join(B, 'early');
+      early = path.join(B, 'early'),
+      taking = path.join(B, 'taking-over');
     fs.writeFileSync(path.join(B, 'debloat-stop.sh'), 'echo "stop $*" >> "' + calls + '"\n');
     fs.writeFileSync(path.join(B, 'debloat-undo.sh'), 'echo "undo $*" >> "' + calls + '"\n');
     const hook = (args, setup) => {
-      for (const f of [calls, mounts, done, early, path.join(B, 'DISABLE-DEBLOAT')]) cp.spawnSync('rm', ['-f', f]);
+      for (const f of [calls, mounts, done, early, taking, path.join(B, 'DISABLE-DEBLOAT')]) cp.spawnSync('rm', ['-f', f]);
+      if (setup.taking) fs.writeFileSync(taking, '');
       fs.writeFileSync(mounts, setup.home ? 'x /usr/palm/applications/com.webos.app.home tmpfs rw 0 0\n' : 'x / ext4 rw 0 0\n');
       if (setup.early) fs.writeFileSync(early, '');
       if (setup.done) fs.writeFileSync(done, '');
@@ -561,6 +563,7 @@ run(async () => {
           CYTV_DEBLOAT_EARLY: early,
           CYTV_BOOT_DONE: done,
           CYTV_MOUNTS: mounts,
+          CYTV_TAKING: taking,
           CYTV_BOOT_WAIT: '3',
         }),
         stdio: 'ignore',
@@ -598,6 +601,17 @@ run(async () => {
     const noEarly = await settle('stop, stop', 3000);
     hook(['early'], { off: true });
     const disabled = await settle('-', 1000);
+    // Home is taken over in the background now: while that runs the early debloat is not lifted, and what counts is how it ended
+    hook([], { home: false, early: true, done: true, taking: true });
+    await sleep(600);
+    const during = got();
+    fs.writeFileSync(mounts, 'x /usr/palm/applications/com.webos.app.home tmpfs rw 0 0\n');
+    cp.spawnSync('rm', ['-f', taking]);
+    const after = await settle('stop', 5000);
+    ok(
+      during === '' && after === 'stop',
+      'boot hook: while Home is being taken over in the background it waits, and then keeps the debloat: ' + JSON.stringify([during, after])
+    );
     cp.spawnSync('rm', ['-rf', B]);
     ok(
       e1 === 'stop' &&
@@ -1186,7 +1200,7 @@ run(async () => {
         fastMount < bootSh.indexOf('sh $L/stage-home.sh') &&
         fastMount < bootSh.indexOf('sh $L/devtools-close.sh') &&
         bootSh.slice(0, fastMount).indexOf('node ') < 0 &&
-        /^if \[ -z "\$1" \] && \[ ! -e \$L\/DISABLE \]/m.test(cond) &&
+        /^if \[ -z "\$SKIP" \] && \[ -z "\$1" \] && \[ ! -e \$L\/DISABLE \]/m.test(cond) &&
         /\$TAKEOVER -nt \$L\/backup\/home-appinfo\.orig\.json/.test(cond) &&
         /\$TAKEOVER -nt \$L\/tvprofile\.js/.test(cond) &&
         /find \$L\/app -type f ! -name cytv-token\.js -newer \$L\/home-overlay\.staged/.test(cond) &&
@@ -1195,6 +1209,88 @@ run(async () => {
         /if \[ -z "\$FAST" \] && replaced; then/.test(bootSh),
       'the boot script mounts the stand-in first when an earlier boot found the way, before the service and any Node.js step, ' +
         'only at boot, and not after an update of the launcher (then the slow way stages it first)'
+    );
+  }
+  // run from init.d the boot script starts itself again in the background and ends at once, so the Homebrew Channel clears its
+  // failsafe flag before the TV can go back to standby after LG's maintenance reboot; boot-unfinished stands in for the failsafe
+  // (a boot that went down during the takeover gives LG's Home once), and bootstrap.sh's own runs stay in the foreground
+  {
+    const bootSh = fs.readFileSync(path.join(root, 'scripts', '10-cleanyourtv-home'), 'utf8');
+    const bgStart = bootSh.indexOf('(CYTV_BOOT_BG=1 sh "$0" "$@" </dev/null >/dev/null 2>&1 &)'),
+      skip = bootSh.indexOf('[ -n "$SKIP" ] && exit 0');
+    ok(
+      bgStart > 0 &&
+        bgStart < bootSh.indexOf('FAST=1') &&
+        bootSh.indexOf(': > $TAKING') > 0 &&
+        bootSh.indexOf(': > $TAKING') < bgStart &&
+        skip > bootSh.indexOf('nohup node $L/helper.js') &&
+        skip < bootSh.indexOf('sh $L/15-cleanyourtv-debloat early') &&
+        skip < bootSh.indexOf('sh $L/stage-home.sh'),
+      'from init.d the boot script goes on in the background; after a boot that went down only the service starts, without the debloat'
+    );
+    // the guard itself, run as the boot script runs it from init.d ($0 is the init.d path)
+    const gStart = bootSh.indexOf('GUARD=$L/boot-unfinished'),
+      gEnd = bootSh.indexOf('esac', gStart) + 4;
+    const G = fs.mkdtempSync(path.join(tmp, 'guard-')),
+      guard = path.join(G, 'boot-unfinished'),
+      taking = path.join(G, 'taking');
+    const block = bootSh.slice(gStart, gEnd).replace('TAKING=/tmp/cleanyourtv-taking-over', 'TAKING=' + taking);
+    const runGuard = (tail, name) => {
+      fs.writeFileSync(taking, '');
+      return cp.spawnSync(
+        'sh',
+        [
+          '-c',
+          'L=' + G + '; LOG=' + G + '/log; up() { echo 1; }; ' + block + '\n' + tail,
+          name || '/var/lib/webosbrew/init.d/10-cleanyourtv-home',
+        ],
+        { encoding: 'utf8', env: Object.assign({}, process.env, { CYTV_BOOT_BG: '1' }) }
+      );
+    };
+    const show = 'echo "skip=$SKIP guard=$([ -e $GUARD ] && echo yes || echo no)"',
+      left = () => [guard, taking].filter(f => fs.existsSync(f)).length;
+    let g = runGuard('(sleep 0) & wait; ' + show); // a background part that ends does not take the guard with it
+    ok(
+      /skip= guard=yes/.test(g.stdout) && !left(),
+      'a normal boot writes boot-unfinished and removes it when the script ends: ' + g.stdout
+    );
+    fs.writeFileSync(guard, '');
+    g = runGuard(show);
+    ok(
+      /skip=1 guard=no/.test(g.stdout) && /LG's Home this time/.test(fs.readFileSync(path.join(G, 'log'), 'utf8')) && !left(),
+      'a boot that finds boot-unfinished removes it and skips the takeover once: ' + g.stdout
+    );
+    runGuard('kill -HUP $$; sleep 1');
+    ok(!left(), 'a hang-up while the script runs removes boot-unfinished');
+    g = runGuard(show, '/media/developer/cleanyourtv/10-cleanyourtv-home');
+    ok(/skip= guard=no/.test(g.stdout), "bootstrap.sh's own runs stay in the foreground, without a guard: " + g.stdout);
+    // the hand-over itself: the init.d run ends at once and the background one does the work
+    const I = path.join(G, 'init.d');
+    fs.mkdirSync(I);
+    const hand = path.join(I, '10-cleanyourtv-home');
+    fs.writeFileSync(
+      hand,
+      '#!/bin/sh\nL=' +
+        G +
+        '; LOG=' +
+        G +
+        '/log; up() { echo 1; }\n' +
+        block.replace('/var/lib/webosbrew/init.d/*)', I + '/*)') +
+        '\nsleep 1; echo "bg=$CYTV_BOOT_BG" > ' +
+        G +
+        '/ran\n'
+    );
+    cp.spawnSync('rm', ['-f', taking]);
+    const t0 = Date.now();
+    cp.spawnSync('sh', [hand], { stdio: 'ignore', env: Object.assign({}, process.env, { CYTV_BOOT_BG: '' }) });
+    const took = Date.now() - t0,
+      marked = fs.existsSync(taking),
+      ran = () => fs.existsSync(path.join(G, 'ran')) && fs.readFileSync(path.join(G, 'ran'), 'utf8').trim();
+    for (let i = 0; i < 60 && (!ran() || left()); i++) await sleep(100);
+    ok(
+      took < 900 && marked && ran() === 'bg=1' && !left(),
+      'run from init.d it ends at once, marked as taking over, and the rest runs behind it: ' +
+        JSON.stringify([took, marked, ran(), left()])
     );
   }
   // the condition of the fast start, run against a folder: a launcher staged as it is passes (also when the service rewrote
