@@ -44,6 +44,19 @@ case "$0" in
       trap 'rm -f $GUARD $TAKING; exit 1' TERM INT HUP
     fi ;;
 esac
+# Power-off with the mount way (upstream issue 302): rescan-home.sh sets the UI language for a moment, and LG's AirPlay service aborts
+# on that change on some TVs. LG's fault manager keeps the abort as a crash report, and at the next power-off tvpowerd runs that
+# report's recovery, "rebootToSuspend": the TV reboots (PowerOffReason rebootByFault) instead of suspending, so every power-on is a
+# cold boot. Only a report newer than the stamp (made after the rescan began) and of the AirPlay executable is removed; any other crash
+# stays for LG's recovery.
+RDX=/tmp/var/log/reports/librdx
+STAMP=/tmp/cleanyourtv-rescan.stamp
+drop_airplay_crash() {
+  [ -f $STAMP ] && [ -d $RDX ] || return 0
+  find $RDX -type f -newer $STAMP -name 'RDXDErr2_LunaExecutable*' -exec sh -c '
+    zcat "$1" 2>/dev/null | grep -q "^Cmdline: /usr/palm/applications/airplay/LunaExecutable" && rm -f "$1" && echo "$(cut -d" " -f1 /proc/uptime) home: the AirPlay crash report that the language change caused was removed, so power-off suspends" >> "$2"
+  ' _ {} "$LOG" \;
+}
 echo "$(up) home: boot script started${1:+ ($1)}" >> $LOG
 TAKEOVER=$L/home-takeover   # "<method> <LG's Home program>", worked out at an earlier boot (below)
 # Fast start on the native Home (upstream issue 125): until the stand-in is mounted, the Home key opens LG's Home, and the steps before
@@ -147,6 +160,7 @@ else
   # First without a restart: rescan-home.sh has sam read the app folders again (a moment of another UI language). The picture of an
   # HDMI input stays, so this also runs when the TV started on an input, and nothing needs after-sam.sh. A file home-rescan-off in
   # the service folder skips it.
+  : > $STAMP
   if [ ! -e $L/home-rescan-off ] && sh $L/rescan-home.sh; then
     echo "$(up) home: the launcher is mounted over LG's Home and the app manager read it without a restart" >> $LOG
     (
@@ -160,7 +174,7 @@ else
         *'"appId": ""'*|*com.webos.app.home*|"") luna-send -n 1 -w 10000 -f luna://com.webos.applicationManager/launch '{"id":"com.webos.app.home"}' </dev/null ;;
       esac
       # from here on only LG's own Home program: the launcher runs in webapp-mgr now
-      for i in 1 2 3; do sleep 5; pkill -f "[-]i com\.webos\.app\.home( |$)"; done
+      for i in 1 2 3; do sleep 5; pkill -f "[-]i com\.webos\.app\.home( |$)"; drop_airplay_crash; done
     ) </dev/null >/dev/null 2>&1 &
     exit 0
   fi
