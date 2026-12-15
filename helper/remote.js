@@ -430,7 +430,7 @@ function create(ctx, opts) {
           const r = await act(u, b || {}, res);
           if (r !== undefined) json(r, r.code || 200);
         } catch (e) {
-          json({ error: String((e && e.message) || e) }, 502);
+          json({ error: web.fail(e, 'remote: ' + u, 'the TV could not do that') }, 502);
         }
       },
       () => json({ error: 'bad request' }, 400)
@@ -750,7 +750,7 @@ function create(ctx, opts) {
         },
         e => {
           res.writeHead(502);
-          res.end(JSON.stringify({ error: String((e && e.message) || e) }));
+          res.end(JSON.stringify({ error: web.fail(e, 'remote: tv status', 'the TV could not be read') }));
         }
       );
     }

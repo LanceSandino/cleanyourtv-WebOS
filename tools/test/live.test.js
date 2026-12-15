@@ -307,6 +307,18 @@ run(async () => {
         g.count === 1 && a[0][2] === 'Caf\u00e9 & Co \u00e9' && a[0][3] === "It's\nthe news",
         'guide: text cut between chunks, entities and a line break in a description are kept; empty and old programmes are left out'
       );
+      const g2 = await lv.parseEpg(
+        feed(
+          '<tv><channel id="A.tv"><display-name>A</display-name></channel><programme start="' +
+            at(-30) +
+            '" stop="' +
+            at(30) +
+            '" channel="A.tv"><title>R&amp;lt;B &amp;amp; &#38;lt;</title></programme></tv>'
+        ),
+        [{ id: 'A.tv', name: 'A', key: 'a' }]
+      );
+      const t2 = ((g2.byId['A.tv'] || [])[0] || [])[2];
+      ok(t2 === 'R&lt;B &amp; &lt;', 'guide: an entity is decoded once (&amp;lt; reads &lt;, not <): ' + t2);
     }
     ok(
       lv.nameKey('PL: TVP 1 HD') === lv.nameKey('TVP1') &&

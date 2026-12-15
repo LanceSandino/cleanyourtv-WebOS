@@ -118,6 +118,7 @@ function create(ctx) {
   }
 
   // ---- Immich (https://immich.app/docs/api): the key goes in the x-api-key header ----
+  const REFUSED = 'Immich refused the API key (needs album.read and asset.read/view)'; // what the phone page shows for a refused key
   const base = u =>
     String(u || '')
       .trim()
@@ -134,7 +135,7 @@ function create(ctx) {
         )
       )
       .then(r => {
-        if (r.status === 401 || r.status === 403) throw new Error('Immich refused the API key (needs album.read and asset.read/view)');
+        if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Immich refused the API key'), { refused: true });
         if (r.status !== 200) throw new Error('Immich answered ' + r.status);
         return JSON.parse(r.body.toString('utf8'));
       });
@@ -161,7 +162,7 @@ function create(ctx) {
       });
       return { ok: true, albums: list };
     } catch (e) {
-      return { error: 'could not reach Immich: ' + String(e.message || e) };
+      return { error: web.fail(e, 'wallpapers: immich connect', e && e.refused ? REFUSED : 'could not reach Immich') };
     }
   }
 
@@ -289,7 +290,7 @@ function create(ctx) {
       if (full) st.error = 'Wallpapers is full (150 MB): not every photo was downloaded';
       else if (failed) st.error = failed + ' photos could not be downloaded';
     } catch (e) {
-      st.error = String(e.message || e);
+      st.error = web.fail(e, 'wallpapers: immich sync', e && e.refused ? REFUSED : 'the sync with Immich failed');
     }
     st.state = 'idle';
     st.at = Date.now();
@@ -484,7 +485,7 @@ function create(ctx) {
       }
       return json({ error: 'not found' }, 404);
     } catch (e) {
-      return json({ error: String(e.message || e) }, 400);
+      return json({ error: web.fail(e, 'wallpapers: ' + u, 'that did not work') }, 400);
     }
   }
 

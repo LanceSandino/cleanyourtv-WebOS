@@ -310,14 +310,14 @@ function create(ctx) {
       try {
         return json({ entities: await ha.entities() });
       } catch (e) {
-        return json({ error: String(e.message || e), entities: [] });
+        return json({ error: web.fail(e, 'cards: entities', 'could not read the Home Assistant entities'), entities: [] });
       }
     }
     if (u === '/api/places' && req.method === 'POST') {
       try {
         return json({ places: await weather.search((await web.body(req, 4096)).q, lang) });
       } catch (e) {
-        return json({ error: String(e.message || e) });
+        return json({ error: web.fail(e, 'cards: places', 'could not search for places') });
       }
     }
     json({ error: 'not found' }, 404);

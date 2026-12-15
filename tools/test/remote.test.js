@@ -72,7 +72,8 @@ run(async () => {
   };
   let soundOut = 'external_arc'; // where the TV's sound goes, for the sound set up again
   let powerState = 'Active', // what tvpower says (the power key's sheet asks it)
-    screenRefuses = false;
+    screenRefuses = false,
+    lunaThrows = false; // a call to the network input fails with a message that has an address and a path in it
   const fixes = []; // Fix the picture from the phone (picturediag.js: LG's logs kept, then the TV restarted)
   const picStub = { fix: async b => (fixes.push(b), { saved: 'picture-x', restarting: true }) };
   let oldNet = false; // network input as on webOS 22: no sendKeyCodes, no long press
@@ -90,6 +91,11 @@ run(async () => {
     config,
     luna: async (uri, p) => (
       calls.push([uri, p]),
+      lunaThrows &&
+        /controls\/power$/.test(uri) &&
+        (() => {
+          throw new Error('connect ECONNREFUSED 10.1.2.3:3000 at Socket.<anonymous> (/media/developer/x.js:1:1)');
+        })(),
       oldNet && /\/(sendKeyCodes|sendLongKeyEvent)$/.test(uri)
         ? { returnValue: false, errorCode: -1, errorText: 'Unknown method "' + uri.split('/').pop() + '" for category "/"' }
         : /getVolume/.test(uri)
@@ -567,6 +573,21 @@ run(async () => {
     const sbad = await lan('POST', '/picture/on', {}, key);
     screenRefuses = false;
     powerState = 'Active';
+    // a call that throws: the phone is told a fixed sentence, the detail (an address, a path) goes to the service log only
+    lunaThrows = true;
+    const logged = [],
+      realLog = console.log;
+    console.log = (...a) => logged.push(a.join(' '));
+    const thr = await lan('POST', '/power', {}, key);
+    console.log = realLog;
+    lunaThrows = false;
+    ok(
+      thr.code === 502 &&
+        JSON.parse(thr.text).error === 'the TV could not do that' &&
+        !/ECONNREFUSED|10\.1\.2\.3|media/.test(thr.text) &&
+        logged.some(l => /remote: \/power: .*ECONNREFUSED/.test(l)),
+      'a failing call tells the phone a fixed sentence and logs the detail: ' + thr.text
+    );
     const remoteSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'helper', 'remote.js'), 'utf8');
     ok(
       soff.code === 200 &&

@@ -24,6 +24,17 @@ const D = P.D,
   LIB = V + '/lib',
   MODEL = V + '/model',
   TMP = V + '/tmp';
+// the sentences of answers.js that tell the person what to fix: passed on to the setup page as they are; any other error stays in the log
+const OWN_ERRORS = [
+  'Home Assistant refused the access token',
+  'Home Assistant did not answer with JSON',
+  'set the Home Assistant address and token first',
+  'Home Assistant is not set up',
+  'no OpenRouter key is set',
+  'the model list could not be read',
+  'the address must start with http:// or https://',
+  'the address is not valid',
+];
 const SERVICE_DIR = P.SERVICE_DIR,
   ENV = P.ENV;
 const SOCKET = '/tmp/voiceinput_remote1.soc',
@@ -688,7 +699,7 @@ async function handle(req, res, u, body) {
       const m = await models();
       return json({ picks: m.picks.map(x => ({ id: x.id, name: x.name, price: x.price })), count: m.all.length });
     } catch (e) {
-      return json({ error: e.message }, 502);
+      return json({ error: web.fail(e, 'voice: ' + act, 'the request failed', OWN_ERRORS) }, 502);
     }
   }
   if (req.method !== 'POST') {
@@ -708,14 +719,14 @@ async function handle(req, res, u, body) {
     try {
       return json(await haTest());
     } catch (e) {
-      return json({ error: e.message }, 502);
+      return json({ error: web.fail(e, 'voice: ' + act, 'the request failed', OWN_ERRORS) }, 502);
     }
   }
   if (act === 'ha-agents') {
     try {
       return json({ agents: await haAgents() });
     } catch (e) {
-      return json({ error: e.message }, 502);
+      return json({ error: web.fail(e, 'voice: ' + act, 'the request failed', OWN_ERRORS) }, 502);
     }
   }
   if (act === 'forget') {
