@@ -168,6 +168,15 @@ run(async () => {
   await phone('POST', '/api/immich/connect', { url: im.url + '/', key: 'wrong' }, code).then(x => {
     ok(/refused the API key/.test(x.j.error || ''), 'a wrong key is reported: ' + (x.j.error || ''));
   });
+  const wlog = [],
+    wreal = console.log;
+  console.log = (...a) => wlog.push(a.join(' '));
+  const dead = await phone('POST', '/api/immich/connect', { url: 'http://127.0.0.1:9', key: 'k' }, code);
+  console.log = wreal;
+  ok(
+    dead.j.error === 'could not reach Immich' && wlog.some(l => /wallpapers: immich connect: .*ECONNREFUSED/.test(l)),
+    'an Immich that does not answer: a fixed sentence for the phone, the detail in the log: ' + dead.text
+  );
   p = await phone('POST', '/api/immich/connect', { url: im.url + '/', key: 'secret-key-1234' }, code);
   ok(p.j.ok === true && p.j.albums[0].name === 'Family', 'the connection test lists the albums');
   r = await call(wp, '/api/wallpapers/status');

@@ -323,15 +323,12 @@ async function probeCached(url) {
 }
 
 // ---- XMLTV (streamed: the guide can be tens of MB) ----
+// one pass, so "&amp;lt;" reads "&lt;" (not "<")
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const decode = s =>
-  s
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;|&#39;/g, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d));
+  s.replace(/&(?:(amp|lt|gt|quot|apos)|#x([0-9a-f]+)|#(\d+));/gi, (m, n, h, d) =>
+    n ? NAMED[n.toLowerCase()] : String.fromCharCode(h ? parseInt(h, 16) : +d)
+  );
 function xmltvTime(s) {
   const m = s.match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\s*([+-]\d{4})?/);
   if (!m) return 0;

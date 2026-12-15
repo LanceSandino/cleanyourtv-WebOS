@@ -26,6 +26,14 @@ function body(req, max) {
     req.on('error', () => resolve({}));
   });
 }
+// A failure told to a client: the detail goes to the service log, the client gets `text`, a fixed sentence (never the error's own message)
+// `known` lists our own sentences that may be passed on as they are (a message equal to one of them); any other message stays in the log.
+function fail(e, where, text, known) {
+  const m = String((e && e.message) || e);
+  console.log(where + ': ' + m);
+  if (known) for (const k of known) if (k === m) return k;
+  return text;
+}
 const notFound = res => {
   res.writeHead(404);
   res.end();
@@ -37,4 +45,4 @@ function lanIp() {
   for (const k of Object.keys(n)) for (const a of n[k]) if (a.family === 'IPv4' && !a.internal) return a.address;
   return '';
 }
-module.exports = { json, body, notFound, esc, lanIp };
+module.exports = { json, body, fail, notFound, esc, lanIp };

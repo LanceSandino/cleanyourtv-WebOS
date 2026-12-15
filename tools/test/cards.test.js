@@ -246,7 +246,18 @@ run(async () => {
   ok(r.code === 200 && r4.code === 404, "a camera's picture is passed on, and only for camera entities");
   p = await phone('GET', '/api/entities', undefined, code);
   ok(p.j.entities.length === 3 && p.j.entities[0].id === 'light.living', 'the phone page lists the entities to choose from');
+  await call(cards, '/api/cards/ha/toggle', 'POST', { id: 'light.living' }); // forgets the kept states
   has.server.close();
+  // Home Assistant gone: the phone page gets a fixed sentence, not the connection error (an address, a code)
+  const hlog = [],
+    hreal = console.log;
+  console.log = (...a) => hlog.push(a.join(' '));
+  p = await phone('GET', '/api/entities', undefined, code);
+  console.log = hreal;
+  ok(
+    p.j.error === 'could not read the Home Assistant entities' && p.j.entities.length === 0 && hlog.some(l => /cards: entities: /.test(l)),
+    'when Home Assistant cannot be reached the phone page is told a fixed sentence, the detail is logged: ' + JSON.stringify(p.j)
+  );
   await call(cards, '/api/cards/pair', 'POST', { stop: true });
   await sleep(50);
   p = await phone('GET', '/').catch(() => ({ code: 0 }));

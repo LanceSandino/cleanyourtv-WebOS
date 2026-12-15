@@ -2489,3 +2489,16 @@ commit_ref: "feature/devtools-webos22 (the commit that adds this entry)"
 author: "Lance Sandino (with Claude Code)"
 timestamp: "2026-11-25T23:35:00Z"
 ```
+
+```yaml
+id: CU-20261214-01
+type: fix
+title: "The service tells clients a fixed sentence when a call fails; the guide decodes entities once; dev tools updated"
+description: "web.fail() (helper/web.js) logs the error's own message and returns a fixed sentence (or one of the service's own sentences that tells the person what to fix) for the phone remote, the Home Assistant entities and places of the cards, the Wallpapers and Immich pages and the voice setup, so an address or a path in a connection error no longer reaches a phone. The XMLTV decoder (helper/live.js) reads an entity in one pass, so &amp;lt; reads &lt; and not <. The dev tools take cross-spawn 7.1.2 and the minimatch override 11.0.13 (security advisories); nothing of this is shipped to the TV."
+impact: low
+affected_modules: ["helper/web.js", "helper/remote.js", "helper/cards.js", "helper/wallpapers.js", "helper/voice.js", "helper/live.js", "package.json", "package-lock.json"]
+related_tests: ["tools/test/remote.test.js (a failing call: fixed sentence, detail in the log)", "tools/test/cards.test.js", "tools/test/wallpapers.test.js", "tools/test/voice.test.js", "tools/test/live.test.js (an entity decoded once)"]
+commit_ref: "feature/deps-2026-12-14 (the commit that adds this entry)"
+author: "Lance Sandino (with Claude Code)"
+timestamp: "2026-12-14T22:30:00Z"
+```
