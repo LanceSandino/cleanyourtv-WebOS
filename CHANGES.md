@@ -2612,3 +2612,16 @@ commit_ref: "feature/security-2026-12-22 (the commit that adds this entry)"
 author: "Lance Sandino"
 timestamp: "2026-12-23T03:43:30Z"
 ```
+
+```yaml
+id: CU-20261222-2
+type: fix
+title: "Theme table: backslashes escaped before pipes"
+description: "tools/theme-docs.js escaped | in a setting's description but not a backslash, so a description ending a backslash before | would have broken the Markdown table (CodeQL js/incomplete-sanitization). Development tool only; docs/themes.md is unchanged."
+impact: low
+affected_modules: ["tools/theme-docs.js"]
+related_tests: ["tools/test/theme.test.js"]
+commit_ref: "feature/security-2026-12-22 (the commit that adds this entry)"
+author: "Lance Sandino"
+timestamp: "2026-12-23T03:51:00Z"
+```
