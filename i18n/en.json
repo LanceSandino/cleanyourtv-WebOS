@@ -899,5 +899,15 @@
  "Showing now, by date": "Showing now, by date",
  "Show it now over your theme, whatever the date, until the end of its dates.": "Show it now over your theme, whatever the date, until the end of its dates.",
  "Stop the holiday theme": "Stop the holiday theme",
- "Your theme comes back now; holiday themes by date still come during their dates when that is on.": "Your theme comes back now; holiday themes by date still come during their dates when that is on."
+ "Your theme comes back now; holiday themes by date still come during their dates when that is on.": "Your theme comes back now; holiday themes by date still come during their dates when that is on.",
+ "CleanYourTV %s is ready": "CleanYourTV %s is ready",
+ "You have %s. The TV stays on; Home opens again by itself when it is done, in a minute or two.": "You have %s. The TV stays on; Home opens again by itself when it is done, in a minute or two.",
+ "asks again tomorrow": "asks again tomorrow",
+ "Update now": "Update now",
+ "Not this version": "Not this version",
+ "asks for the next one": "asks for the next one",
+ "Updating CleanYourTV to %s...": "Updating CleanYourTV to %s...",
+ "The update did not finish. Open the CleanYourTV app to see why.": "The update did not finish. Open the CleanYourTV app to see why.",
+ "CleanYourTV %s is installed.": "CleanYourTV %s is installed.",
+ "Ask on Home about updates": "Ask on Home about updates"
 }

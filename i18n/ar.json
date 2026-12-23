@@ -702,5 +702,15 @@
  "Your firmware is not in the compatibility list and LG’s Home looks different. This tries it anyway; a failed start restarts the TV with LG’s Home.": "برنامجك الثابت ليس في قائمة التوافق وشاشة LG الرئيسية تبدو مختلفة. سيحاول هذا على أي حال؛ الإقلاع الفاشل يعيد تشغيل التلفاز بشاشة LG الرئيسية.",
  "Your M3U playlist and its XMLTV guide. Choose it to set up: a QR code opens a page on your phone where you enter the playlist address and the 6-digit code shown here.": "قائمة تشغيل M3U الخاصة بك ودليل XMLTV الخاص بها. اختر للإعداد: يفتح رمز QR صفحة على الهاتف تُدخل فيها عنوان قائمة التشغيل والرمز المكوّن من 6 أرقام الظاهر هنا.",
  "Your own photos behind Home: uploaded from a phone, or synced from Immich albums. Switch them on in the launcher: Customize > Wallpapers.": "صورك خلف الشاشة الرئيسية: مرفوعة من هاتف أو متزامنة من ألبومات Immich. شغّلها في المشغّل: تخصيص > Wallpapers.",
- "Your playlist": "قائمة التشغيل الخاصة بك"
+ "Your playlist": "قائمة التشغيل الخاصة بك",
+ "CleanYourTV %s is ready": "الإصدار %s من CleanYourTV جاهز",
+ "You have %s. The TV stays on; Home opens again by itself when it is done, in a minute or two.": "لديك %s. يبقى التلفاز قيد التشغيل، ويُفتح Home من تلقاء نفسه عند الانتهاء، خلال دقيقة أو دقيقتين.",
+ "asks again tomorrow": "يسأل مجددًا غدًا",
+ "Update now": "التحديث الآن",
+ "Not this version": "ليس هذا الإصدار",
+ "asks for the next one": "يسأل عن الإصدار التالي",
+ "Updating CleanYourTV to %s...": "جارٍ تحديث CleanYourTV إلى %s...",
+ "The update did not finish. Open the CleanYourTV app to see why.": "لم يكتمل التحديث. افتح تطبيق CleanYourTV لمعرفة السبب.",
+ "CleanYourTV %s is installed.": "تم تثبيت CleanYourTV %s.",
+ "Ask on Home about updates": "السؤال عن التحديثات في Home"
 }

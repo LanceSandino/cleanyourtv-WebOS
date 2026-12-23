@@ -2583,3 +2583,19 @@ commit_ref: "feature/standby-volume-updates (the commit that adds this entry)"
 author: "Lance Sandino (with Claude Code)"
 timestamp: "2026-12-23T04:35:00Z"
 ```
+
+```yaml
+id: CU-20261223-06
+type: feature
+title: "Home asks when a newer version is out"
+description: "The service looked for a release a minute after it started, but nothing told the owner. Home now asks Later, Update now or Not this
+  version, at most once a day and only when nobody is using it (GET and POST /api/manager/notice, updateNotice in config.json); the
+  service also looks every twelve hours, which covers a night in standby. More > Ask on Home about updates switches it off
+  (options.updateAsk). Nothing is installed without the answer (D-20261223-3)."
+impact: medium
+affected_modules: ["app/src/js/updateask.js", "app/src/index.html", "app/index.html", "helper/updates.js", "helper/manager.js", "helper/config.js", "manager/src/js/menu.js", "manager/app/index.html", "i18n/", "docs/managing.md", "docs/manager.md", "docs/api.md", "DECISIONS.md"]
+related_tests: ["tools/test/updates.test.js", "tools/test/api.test.js", "tools/oldchrome.js (update question)"]
+commit_ref: "feature/standby-volume-updates (the commit that adds this entry)"
+author: "Lance Sandino (with Claude Code)"
+timestamp: "2026-12-23T04:36:00Z"
+```

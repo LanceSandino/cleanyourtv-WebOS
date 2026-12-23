@@ -122,6 +122,89 @@ run(async () => {
   fs.unlinkSync(paired);
   fs.writeFileSync(path.join(D, 'app', 'version.json'), JSON.stringify({ version: '1.4.5' }));
   ok((await mk('1.5.3').pairLauncher()) === '' && !fs.existsSync(paired), "nothing to do when the release's launcher is there");
+
+  // ---- the question on Home (/api/manager/notice): which update to ask about, at most once a day, never one that is not wanted
+  {
+    const conf = memoryConfig({}),
+      real = Date.now;
+    let skew = 0; // the clock, moved on by hand
+    const mgr = v =>
+      manager.create({
+        version: v,
+        config: conf,
+        luna: async () => ({}),
+        feature: () => null,
+        inputhook: { status: () => ({}), ensure() {} },
+      });
+    Date.now = () => real() + skew;
+    try {
+      let q = mgr('1.5.2');
+      const get = async () => (await call(q, '/api/manager/notice', 'GET')).j,
+        put = b => call(q, '/api/manager/notice', 'POST', b);
+      ok((await get()).version === '', 'before the first look for a release there is nothing to ask');
+      await call(q, '/api/manager/check', 'POST');
+      let n = await get();
+      ok(n.version === '1.5.3' && n.installed === '1.5.2' && !!n.key, 'a newer release is asked about: ' + JSON.stringify(n));
+      ok((await get()).version === '1.5.3', 'reading it does not count as asked');
+      await put({ asked: true });
+      ok((await get()).version === '', 'once asked, not again the same day');
+      skew = 19 * 3600 * 1000;
+      ok((await get()).version === '', 'nor 19 hours later');
+      skew = 21 * 3600 * 1000;
+      ok((await get()).version === '1.5.3', 'the next day it is asked again');
+      q = mgr('1.5.2'); // the service restarted
+      await call(q, '/api/manager/check', 'POST');
+      ok((await get()).version === '1.5.3', 'a restart does not lose it');
+      await put({ skip: n.key });
+      skew = 90 * 3600 * 1000;
+      ok((await get()).version === '', 'a version that is not wanted is never asked about again');
+      await put({ skip: '<script>' });
+      ok(conf.get().updateNotice.skip === n.key, 'only a version it gave out is taken as one to skip');
+      conf.update('test', c => {
+        c.updateNotice.skip = '1.5.1 1.4.4';
+      });
+      ok((await get()).version === '1.5.3', 'a newer one than the skipped one is asked about');
+      await call(q, '/api/manager/options', 'POST', { updateAsk: false });
+      ok((await get()).version === '', 'switched off in the manager: nothing is asked');
+      await call(q, '/api/manager/options', 'POST', { updateAsk: true });
+      ok((await get()).version === '1.5.3', 'and on again it is');
+      fs.writeFileSync(path.join(D, 'app', 'version.json'), JSON.stringify({ version: '1.4.5' }));
+      q = mgr('1.5.3');
+      await call(q, '/api/manager/check', 'POST');
+      ok((await get()).version === '', 'the release that runs is not asked about');
+
+      // the service's own looks: twice a day, sooner after an error, none while switched off
+      let asks = 0;
+      const count = await serve((rq, rs) => {
+        asks++;
+        rs.writeHead(asks === 1 ? 500 : 200, { 'content-type': 'application/json' });
+        rs.end(JSON.stringify(asks === 1 ? {} : rel('v1.5.3', '1.5.3', '1.4.5', 'stable')));
+      });
+      process.env.CYTV_API = count.url;
+      const w = req('updates').create({ luna: async () => ({}), config: conf, version: '1.5.2' });
+      ok(w.watchReleases() === null && !asks, 'before the first look after the start (helper.js does that one) it does nothing');
+      await w.check();
+      const base = skew;
+      skew = base + 5 * 60000;
+      ok(w.watchReleases() === null && asks === 1, 'GitHub did not answer: not again within ten minutes');
+      skew = base + 11 * 60000;
+      await w.watchReleases();
+      ok(asks === 2 && w.notice().version === '1.5.3', 'and then it is tried again');
+      skew += 11 * 3600 * 1000;
+      ok(w.watchReleases() === null && asks === 2, 'with an answer: not again within twelve hours');
+      skew += 2 * 3600 * 1000;
+      await w.watchReleases();
+      ok(asks === 3, 'after twelve hours (a night in standby counts) it looks again');
+      conf.update('test', c => {
+        c.options = Object.assign({}, c.options, { updateAsk: false });
+      });
+      skew += 48 * 3600 * 1000;
+      ok(w.watchReleases() === null && asks === 3, 'switched off: no looks of its own');
+      count.server.close();
+    } finally {
+      Date.now = real;
+    }
+  }
   api.server.close();
 
   // a connection that drops after the headers ends the update check with an error, never a hang (issue 5)

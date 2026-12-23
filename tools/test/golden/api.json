@@ -438,7 +438,8 @@
       "options": {
         "debloat": false,
         "inputKey": false,
-        "liveTv": true
+        "liveTv": true,
+        "updateAsk": true
       },
       "picker": {
         "mode": "overlay",
@@ -539,7 +540,8 @@
       "options": {
         "debloat": false,
         "inputKey": false,
-        "liveTv": true
+        "liveTv": true,
+        "updateAsk": true
       },
       "picker": {
         "mode": "overlay",
@@ -658,7 +660,8 @@
       "options": {
         "debloat": false,
         "inputKey": false,
-        "liveTv": false
+        "liveTv": false,
+        "updateAsk": true
       },
       "picker": {
         "mode": "overlay",
@@ -1234,7 +1237,8 @@
     "options": {
       "debloat": false,
       "inputKey": false,
-      "liveTv": false
+      "liveTv": false,
+      "updateAsk": true
     },
     "photoFeed": {
       "ca": "",

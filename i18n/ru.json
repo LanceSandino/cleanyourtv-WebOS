@@ -692,5 +692,15 @@
  "Your firmware is not in the compatibility list and LG’s Home looks different. This tries it anyway; a failed start restarts the TV with LG’s Home.": "Вашей прошивки нет в списке совместимости, и главный экран LG выглядит иначе. Это попробует всё равно; неудачный запуск перезапустит телевизор с главным экраном LG.",
  "Your M3U playlist and its XMLTV guide. Choose it to set up: a QR code opens a page on your phone where you enter the playlist address and the 6-digit code shown here.": "Ваш плейлист M3U и его программа XMLTV. Выберите для настройки: QR-код откроет страницу на телефоне, где нужно ввести адрес плейлиста и показанный здесь 6-значный код.",
  "Your own photos behind Home: uploaded from a phone, or synced from Immich albums. Switch them on in the launcher: Customize > Wallpapers.": "Ваши фото за главным экраном: загруженные с телефона или синхронизированные из альбомов Immich. Включите их в лаунчере: Настроить > Wallpapers.",
- "Your playlist": "Ваш плейлист"
+ "Your playlist": "Ваш плейлист",
+ "CleanYourTV %s is ready": "Доступна CleanYourTV %s",
+ "You have %s. The TV stays on; Home opens again by itself when it is done, in a minute or two.": "У вас %s. Телевизор останется включённым; Home откроется сам через минуту-две.",
+ "asks again tomorrow": "спросит снова завтра",
+ "Update now": "Обновить сейчас",
+ "Not this version": "Не эту версию",
+ "asks for the next one": "спросит о следующей",
+ "Updating CleanYourTV to %s...": "Обновление CleanYourTV до %s...",
+ "The update did not finish. Open the CleanYourTV app to see why.": "Обновление не завершилось. Откройте приложение CleanYourTV, чтобы узнать причину.",
+ "CleanYourTV %s is installed.": "CleanYourTV %s установлена.",
+ "Ask on Home about updates": "Спрашивать об обновлениях на Home"
 }

@@ -78,7 +78,7 @@ function create(ctx) {
   async function setOptions(o) {
     const cur = config.options();
     const next = Object.assign({}, cur);
-    for (const k of ['debloat', 'inputKey', 'liveTv']) if (typeof o[k] === 'boolean') next[k] = o[k];
+    for (const k of ['debloat', 'inputKey', 'liveTv', 'updateAsk']) if (typeof o[k] === 'boolean') next[k] = o[k];
     if (Array.isArray(o.debloatOff)) next.debloatOff = debloat.cleanOff(o.debloatOff);
     if (Array.isArray(o.debloatOn)) next.debloatOn = debloat.cleanOn(o.debloatOn);
     config.update('manager', c => {
@@ -157,12 +157,17 @@ function create(ctx) {
       if (updates.stale()) updates.check();
       return json(status());
     }
+    if (act === 'notice' && req.method === 'GET') return json(updates.notice()); // is there an update to ask about on Home?
     if (act === 'learn-state') return json(learnState());
     if (act === 'notify-api' && req.method === 'GET') return json(napi ? napi.info() : { enabled: false });
     if (act === 'test-key') return json({ pickerShownAt: inputkey().pickerShownAt(), now: Date.now() });
     if (act === 'tests') return json(await updates.tests());
     if (req.method !== 'POST') return json({ error: 'POST expected' }, 405);
     const b = await body(req);
+    if (act === 'notice') {
+      updates.noticed(b);
+      return json({ returnValue: true });
+    }
     if (act === 'check') {
       await updates.check();
       return json(status());
@@ -238,6 +243,7 @@ function create(ctx) {
       setInterval(() => {
         updates.watchPackage();
         pair();
+        updates.watchReleases();
       }, 120000);
       setTimeout(pair, 60000);
     },

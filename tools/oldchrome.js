@@ -547,6 +547,24 @@ const FIT_KEYS =
   'also=row.querySelector(".wo").textContent,rest=cs.length<6&&/Telemachus \\(in its catalogue\\)/.test(also);' +
   'key(40);for(var i=0;i<9;i++)key(39);var on=document.querySelector("#sr .wrow.f .wchip.on"),last=!!on&&on===document.querySelector("#sr .wrow.f").querySelectorAll(".wchip")[cs.length-1];' +
   'var ok=inside&&cut&&once&&first&&rest&&last;out(ok?"ok":"bad inside="+inside+" cut="+cut+" once="+once+" first="+first+" rest="+rest+" last="+last+" chips="+names.join("|")+" also="+also)},"the row")},"the tiles")})()</script>';
+// the question about an update (updateask.js): not while a menu is open, then Home asks, with Later in focus, and tells the service it
+// asked; Not this version and Update now reach the service; the update's end is told in a line at the bottom
+const UPDATE_ASK =
+  '<script>(function(){function key(c){["keydown","keyup"].forEach(function(t){var e=document.createEvent("Event");e.initEvent(t,true,true);' +
+  'Object.defineProperty(e,"keyCode",{value:c});document.dispatchEvent(e)})}var sent=[],A=window.api;' +
+  'window.api=function(p,b){if(b&&/manager/.test(p)){sent.push(p.replace("/api/manager/","")+JSON.stringify(b));return Promise.resolve({})}' +
+  'if(p==="/api/manager/notice")return Promise.resolve({version:"9.9.9",installed:"9.9.8",key:"9.9.9 9.9.9"});' +
+  'if(p==="/api/manager/status")return Promise.resolve({job:{state:"done"},release:{version:"9.9.9"},service:{updateTo:null},frontend:{updateTo:null}});return A(p,b)};' +
+  'function out(v){document.body.setAttribute("data-ask",v)}function rows(){return stack.length?stack[0].items.map(function(i){return i.label||"-"}).join("|"):""}' +
+  'function wait(test,then,what){var n=0,w=setInterval(function(){if(test()){clearInterval(w);then()}else if(++n>60){clearInterval(w);out("bad waiting for "+what+" sent="+sent.join(" "))}},150)}' +
+  'wait(function(){return document.querySelector(".tile")},function(){customizeMenu();UPDATEASK.look();setTimeout(function(){' +
+  'var quiet=stack.length===1&&!sent.length;closeMenus();UPDATEASK.look();wait(function(){return stack.length===1},function(){' +
+  'var title=document.querySelector("#ov").textContent,asks=/CleanYourTV 9\\.9\\.9/.test(title)&&/9\\.9\\.8/.test(title)&&rows()==="-|Later|Update now|Not this version"&&stack[0].idx===1&&sent.join()==="notice{\\"asked\\":true}";' +
+  'closeMenus();UPDATEASK.look();wait(function(){return stack.length===1},function(){sent=[];stack[0].idx=3;pickMenu();' +
+  'var skips=!stack.length&&sent.join()==="notice{\\"skip\\":\\"9.9.9 9.9.9\\"}";UPDATEASK.look();wait(function(){return stack.length===1},function(){sent=[];stack[0].idx=2;pickMenu();' +
+  'var starts=!stack.length&&sent.join()==="update-all{}";var said=document.getElementById("toast").textContent;' +
+  'wait(function(){return /installed/.test(document.getElementById("toast").textContent)},function(){' +
+  'var ok=quiet&&asks&&skips&&starts&&/Updating/.test(said);out(ok?"ok":"bad quiet="+quiet+" asks="+asks+" skips="+skips+" starts="+starts+" said="+said+" rows="+rows()+" title="+title)},"the end")},"third")},"second")},"first")},400)},"tiles")})()</script>';
 // Search (search.js): the Search button in the default top bar opens it with the field focused (the TV's keyboard); Left there stays
 // in the text; the words typed bring the stand-in's results in two groups; Down goes into them, Up from the first back to the field;
 // OK opens a result when it is let go (Telemachus at that episode) and closes the search; opened again it keeps the words, and Back
@@ -629,6 +647,7 @@ const PAGES = [
   ['search', 'app/index.html', /data-search="ok"/g, 1, 15000, SEARCH_KEYS],
   ['where to watch', 'app/index.html', /data-where="ok"/g, 1, 20000, WHERE_KEYS],
   ['where to watch fits', 'app/index.html', /data-fit="ok"/g, 1, 20000, FIT_KEYS],
+  ['update question', 'app/index.html', /data-ask="ok"/g, 1, 30000, UPDATE_ASK],
   ['volume bar', 'notify/app/index.html', /data-vol="ok"/g, 1, 8000, VOLUME_BAR],
 ];
 let aupStep = 0; // the stand-in app update: 0 none, 1 started, then counts the progress reads

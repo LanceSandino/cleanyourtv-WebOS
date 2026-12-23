@@ -187,6 +187,35 @@ function create(ctx) {
   }
   const stale = () => !checking && Date.now() - releaseAt > 300000;
 
+  // ---- the question on Home (app/src/js/updateask.js), while the option updateAsk is on: the service looks for a release after it
+  // starts (helper.js) and twice a day, sooner when GitHub did not answer. The TV sleeps in standby and the time is the clock's, so
+  // after a night the first look comes within two minutes of the TV waking. Home is told of an update at most once a day, and never of
+  // one the owner said no to. config.json updateNotice: {at: when Home last asked, skip: the update that is not wanted}
+  const ASK_MS = 20 * 3600 * 1000, // a little under a day, so an evening's question can come the next evening
+    CHECK_MS = 12 * 3600 * 1000,
+    RETRY_MS = 10 * 60 * 1000;
+  function watchReleases() {
+    if (!config.options().updateAsk || checking || busy()) return null;
+    const age = Math.abs(Date.now() - releaseAt); // a clock that was set back counts as old too
+    return releaseAt && age > (releaseErr ? RETRY_MS : CHECK_MS) ? check() : null;
+  }
+  function notice() {
+    const s = status(),
+      none = { version: '' };
+    if (!config.options().updateAsk || busy() || !s.release || !(s.service.updateTo || s.frontend.updateTo)) return none;
+    const seen = config.get().updateNotice || {},
+      key = [s.release.version, s.release.frontend, s.release.build].filter(Boolean).join(' ');
+    if (seen.skip === key || Math.abs(Date.now() - (+seen.at || 0)) < ASK_MS) return none;
+    return { version: s.release.version, installed: version, key };
+  }
+  // Home asked ({asked}), or the owner does not want this one ({skip: the key it was given})
+  function noticed(b) {
+    config.update('launcher', c => {
+      c.updateNotice = Object.assign({}, c.updateNotice, b.asked ? { at: Date.now() } : null);
+      if (typeof b.skip === 'string' && /^[\w. -]{1,80}$/.test(b.skip)) c.updateNotice.skip = b.skip;
+    });
+  }
+
   // ---- a package installed by someone else (the Homebrew Channel, ares-install): the running service is the copy in D, so it is
   // brought to the package's version with bootstrap.sh update, as after an update from the manager. Only once the package has stayed
   // the same for two checks in a row and no update of our own is running (that one runs bootstrap.sh update itself). ----
@@ -410,6 +439,9 @@ function create(ctx) {
     check,
     status,
     stale,
+    watchReleases,
+    notice,
+    noticed,
     watchPackage,
     job: () => job,
     busy,

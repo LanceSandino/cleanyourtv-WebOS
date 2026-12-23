@@ -667,5 +667,15 @@
  "Your firmware is not in the compatibility list and LG’s Home looks different. This tries it anyway; a failed start restarts the TV with LG’s Home.": "Yazılımınız uyumluluk listesinde değil ve LG'nin ana ekranı farklı görünüyor. Bu yine de dener; başarısız bir açılış TV'yi LG'nin ana ekranıyla yeniden başlatır.",
  "Your M3U playlist and its XMLTV guide. Choose it to set up: a QR code opens a page on your phone where you enter the playlist address and the 6-digit code shown here.": "M3U oynatma listeniz ve XMLTV rehberi. Ayarlamak için seçin: QR kodu telefonda bir sayfa açar, oynatma listesi adresini ve burada gösterilen 6 haneli kodu girersiniz.",
  "Your own photos behind Home: uploaded from a phone, or synced from Immich albums. Switch them on in the launcher: Customize > Wallpapers.": "Ana ekranın arkasında fotoğraflarınız: telefondan yüklenen veya Immich albümlerinden eşitlenen. Başlatıcıda açın: Özelleştir > Wallpapers.",
- "Your playlist": "Oynatma listeniz"
+ "Your playlist": "Oynatma listeniz",
+ "CleanYourTV %s is ready": "CleanYourTV %s hazır",
+ "You have %s. The TV stays on; Home opens again by itself when it is done, in a minute or two.": "Sizdeki sürüm: %s. TV açık kalır; bitince Home bir iki dakika içinde kendiliğinden yeniden açılır.",
+ "asks again tomorrow": "yarın yeniden sorar",
+ "Update now": "Şimdi güncelle",
+ "Not this version": "Bu sürüm olmasın",
+ "asks for the next one": "sonraki sürümde sorar",
+ "Updating CleanYourTV to %s...": "CleanYourTV %s sürümüne güncelleniyor...",
+ "The update did not finish. Open the CleanYourTV app to see why.": "Güncelleme tamamlanmadı. Nedenini görmek için CleanYourTV uygulamasını açın.",
+ "CleanYourTV %s is installed.": "CleanYourTV %s yüklendi.",
+ "Ask on Home about updates": "Güncellemeleri Home'da sor"
 }

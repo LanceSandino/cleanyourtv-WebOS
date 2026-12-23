@@ -9,6 +9,7 @@
 | CleanYourTV | The installed release (and launcher); updates the service and the launcher together when a newer release is out. |
 | Check for updates | Asks GitHub for the latest release. The row above it shows the day that release came out. |
 | Update channel | Follow the stable releases or the [dev builds](managing.md#dev-builds). |
+| Ask on Home about updates | On: Home asks when a newer version is out, at most once a day. Off: updates are only found here. |
 | Update source | Where updates and themes come from: this project's repository. Another one (a file on the TV can name one) shows a warning. |
 | Go back to the previous launcher | Appears after a launcher update; names the launcher and the release it came with. |
 | CleanYourTV as Home | **Use CleanYourTV as Home** (LG's Home or ours; the TV restarts) and the optional **Learn the Home key**. |
