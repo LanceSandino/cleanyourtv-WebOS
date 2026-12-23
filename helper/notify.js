@@ -29,6 +29,14 @@ const launch = params => luna('luna://com.webos.applicationManager/launch', { id
 async function show(b, internal) {
   // the voice function's own look and the volume bar; not available to network senders
   const kind = internal && /^(listening|thinking|answer|volume)$/.test(b.kind) ? b.kind : '';
+  // the volume bar's window opened ahead of the first change: it shows nothing and waits on /api/sonos/wait
+  if (kind === 'volume' && b.ready)
+    return launch({
+      kind,
+      ready: true,
+      stay: Math.max(0, Math.min(1800, Math.round(+b.stay) || 0)),
+      seq: Math.max(0, Math.floor(+b.seq) || 0),
+    });
   if (kind === 'volume')
     return launch({
       kind,

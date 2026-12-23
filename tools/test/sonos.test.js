@@ -557,6 +557,133 @@ run(async () => {
   power = 'Active';
   await sleep(40);
 
+  // ---- where the window cannot take the remote (tvprofile.js notifyWindow topui) the bar is kept ready: its window is opened before the
+  // first change, over an HDMI input too, and a change then only wakes it. The page is played by hand on /api/sonos/wait
+  {
+    let state = 'Active',
+      sound = 'external_arc',
+      asked = [],
+      lag = 15, // a call to LG takes a while
+      feed = null;
+    const opened = [],
+      kept = memoryConfig({ sonos: { enabled: true } });
+    const c4 = {
+      config: kept,
+      profile: { get: () => ({ notifyWindow: 'topui' }) },
+      luna: async uri => {
+        asked.push(uri.replace(/^.*\//, ''));
+        await sleep(lag);
+        if (/getPowerState/.test(uri)) return { returnValue: true, state };
+        if (/getSoundOutput/.test(uri)) return { returnValue: true, soundOutput: sound };
+        return { returnValue: true, appId: 'com.webos.app.hdmi2' };
+      },
+      notify: { show: async p => opened.push(Object.assign({ at: Date.now() }, p)) },
+      hdmivolume: { start: fn => (feed = fn), stop: () => (feed = null), state: () => 'listening' },
+    };
+    const o4 = { readyMs: 30, askMs: 60, readyStartMs: 150, darkMs: 40, wakeGapMs: 300, screenMs: 20, holdMs: 200, ackMs: 100, findMs: 50 };
+    const t4 = Date.now(),
+      s4 = S.create(c4, Object.assign({}, opts, o4));
+    const page = await serve((q, r) => s4.handle(q, r, q.url.split('?')[0], async () => ({})));
+    const ask = since =>
+      new Promise(done =>
+        http.get(page.url + '/api/sonos/wait?since=' + since, r => {
+          let b = '';
+          r.on('data', c => (b += c));
+          r.on('end', () => done(JSON.parse(b)));
+        })
+      );
+    s4.start();
+    ok(await until(() => opened.length === 1), 'the window is opened before any change');
+    ok(
+      opened[0].ready === true &&
+        opened[0].kind === 'volume' &&
+        opened[0].stay === 600 &&
+        !('volume' in opened[0]) &&
+        opened[0].at - t4 >= 150,
+      'it shows nothing, and not before the TV has booted: ' + JSON.stringify(opened[0])
+    );
+    let a = await ask(opened[0].seq);
+    ok(a.idle === true && a.stay === 600, 'a wait without a change renews the stay: ' + JSON.stringify(a));
+    // a page that keeps waiting: nothing is opened again
+    let since = opened[0].seq,
+      open = true;
+    const got = [];
+    const loop = (async () => {
+      while (open) {
+        const x = await ask(since);
+        if (x.stop) return void got.push('stop');
+        if (x.seq) {
+          since = x.seq;
+          got.push(x.volume);
+        }
+      }
+    })();
+    await sleep(300);
+    ok(opened.length === 1, 'while the page waits nothing is opened again');
+    asked = [];
+    lag = 600; // LG is slow just then (the owner's TV: up to 1.4 s after a film or a change of input)
+    const t5 = Date.now();
+    feed({ volume: 12, muted: false, press: true });
+    await until(() => got.length === 1);
+    ok(
+      got[0] === 12 && Date.now() - t5 < 300 && opened.length === 1,
+      'over an HDMI input too, a press shows at once: ' + (Date.now() - t5) + ' ms'
+    );
+    ok(asked.indexOf('getForegroundAppInfo') < 0, 'without waiting for an answer from LG, which is not asked for the app in front');
+    lag = 15;
+    await sleep(620);
+    // LG's screensaver: the window stays, and the press that ends it shows
+    state = 'Screen Saver';
+    await sleep(260);
+    feed({ volume: 13, muted: false, press: true });
+    ok((await until(() => got.length === 2)) && got[1] === 13, "under LG's screensaver the window stays ready");
+    // the screen off: told to stop, and nothing is opened until it is on again
+    state = 'Screen Off';
+    await until(() => got[got.length - 1] === 'stop');
+    await loop;
+    const n4 = opened.length;
+    await sleep(200);
+    ok(got[2] === 'stop' && opened.length === n4, 'with the screen off the window closes and stays closed');
+    // a press while the TV still says no (it is just waking): shown as soon as it says yes, not dropped
+    feed({ volume: 15, muted: false, press: true });
+    await sleep(60);
+    const none = opened.filter(x => x.volume === 15).length;
+    state = 'Active';
+    ok(
+      !none && (await until(() => opened.some(x => x.volume === 15))),
+      'a press while the screen or the soundbar is waking shows once it is there: ' +
+        JSON.stringify(opened.slice(n4).map(x => x.volume || 'ready'))
+    );
+    // the page never asks (the TV closes the window at once): opened a few times, then left alone until the TV wakes
+    await sleep(700);
+    const tries = opened.filter(x => x.ready).length;
+    await sleep(300);
+    ok(
+      tries === 3 && opened.filter(x => x.ready).length === 3,
+      'a TV that keeps closing the window: opened three times, then no more: ' + tries
+    );
+    // a page from before this service started (an update restarted it): told to close, so the new version's page takes its place
+    a = await ask(t4 - 60000);
+    ok(a.stop === true, 'a page from before the service started is told to close');
+    // the TV's clock was ahead when the service started, and is set back an hour: its own page is still taken as one of now
+    const real = Date.now;
+    Date.now = () => real() - 3600 * 1000;
+    try {
+      feed({ volume: 17, muted: false, press: true });
+      await until(() => opened.some(x => x.volume === 17));
+      a = await ask(opened.filter(x => x.volume === 17)[0].seq);
+      ok(a.idle === true, "a clock that is set back after the start does not close the bar's window: " + JSON.stringify(a));
+    } finally {
+      Date.now = real;
+    }
+    open = false;
+    s4.stop();
+    const n5 = opened.length;
+    await sleep(120);
+    ok(opened.length === n5, 'switched off: nothing is opened');
+    page.close && page.close();
+  }
+
   // ---- the chosen speaker; one that was not found is refused
   r = await call(son, '/api/sonos/set', 'POST', { speaker: 'RINCON_NOPE01400' });
   ok(r.code === 400 && /search again/.test(r.j.error), 'an unknown speaker is refused');
@@ -1007,6 +1134,26 @@ run(async () => {
   const hx = lastX();
   h.advance(3500);
   ok(h.closes() === 1 && hx.aborted, 'without a stay the window closes when the bar fades, and its request is ended first');
+  // opened ahead of the first change (ready): nothing shows, it waits; an answer without a change renews the stay
+  const rx = xhrs.length,
+    rp = notifyPage({ kind: 'volume', ready: true, stay: 600, seq: 300 }, FakeXHR, 'T0K');
+  rp.advance(5000);
+  ok(
+    xhrs.length === rx + 1 &&
+      /wait\?since=300$/.test(lastX().url) &&
+      !rp.els.vol.classList.contains('on') &&
+      !rp.els.card.classList.contains('on') &&
+      !rp.closes(),
+    'made ready: nothing shows and the page waits: ' + lastX().url
+  );
+  rp.advance(500000);
+  lastX().answer(200, { idle: true, stay: 600 });
+  rp.advance(500000);
+  ok(!rp.closes() && xhrs.length === rx + 2, 'an answer without a change keeps it open for the whole stay again');
+  lastX().answer(200, Object.assign({ volume: 41, seq: 301 }, vp));
+  ok(rp.els.vol.classList.contains('on') && rp.els.vnum.textContent === '41', 'and the first change shows in it at once');
+  rp.advance(601000);
+  ok(rp.closes() === 1, 'without word from the service it closes after the stay');
   // the card alone (a notification) never waits
   const x0 = xhrs.length;
   notifyPage({ title: 'Door', text: 'Someone is there', seconds: 2 }, FakeXHR, 'T0K');

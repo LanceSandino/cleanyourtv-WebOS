@@ -31,10 +31,11 @@ const THEATER = /\b(Playbar|Playbase|Beam|Arc|Ray|Amp)\b/i;
 const MAX_BYTES = 256 * 1024,
   SECONDS_SHOWN = 3,
   // the notify app stays open, empty, this long after the bar fades: the next change then shows at once instead of after the app's
-  // 1 to 2 s start (seen on webOS 25 in LG's log: launch to visible 0.9-1.9 s cold, 0.07 s when it was still open)
+  // 1 to 3 s start (the owner's TV: 0.4-3.1 s cold, 0.07-0.5 s when it was still open). Where its window is a "topui" one (from SDK
+  // 10) it is kept ready all the time instead: opened before the first change, and each answer to its wait renews this
   STAY_SECONDS = 600,
-  // the same over an HDMI input (a console, a set-top box): 0, the window closes as soon as the bar has faded, because an open window
-  // over the picture may make the TV lower its HDR brightness. Not measured on a TV yet; this is the one place to change it.
+  // the same over an HDMI input on the TVs where it is not kept ready (an "overlay" window can hold the remote there): it closes as
+  // soon as the bar has faded
   HDMI_STAY_SECONDS = 0,
   HDMI = /^com\.webos\.app\.hdmi\d+$/;
 
@@ -152,6 +153,15 @@ function create(ctx, opts) {
       pollMs: 1000,
       retryMs: 15000, // the first wait after a failure; it doubles up to five minutes
       screenMs: 3000, // how long the TV's power state and sound output are trusted
+      darkMs: 300, // the same when they said no: a press often comes just as the screen or the soundbar wakes
+      darkTries: 6, // how often a press of the remote is looked at again after a no
+      trustMs: 60000, // how old a yes may be when the open page takes the change (it is looked at again right after)
+      readyMs: 15000, // how often it is looked at whether the bar's window is still ready
+      askMs: 5000, // a page that asked or was opened this recently is taken as there
+      readyStartMs: 60000, // not before this long after the service started: the TV is still booting
+      readyStarts: 3, // opened at most this often within readyWindowMs; after that the TV keeps closing it: left alone until it wakes
+      readyWindowMs: 10 * 60 * 1000,
+      wakeGapMs: 60000, // a clock jump this long means the TV slept
       subSeconds: 1800, // how long a subscription is asked for; renewed at half
       outputMs: 20000, // how often the TV's sound output is looked at while LG's bar may be hidden
       holdMs: 30000, // how long the open notify app's request waits for a change before it is answered and asked again
@@ -310,14 +320,15 @@ function create(ctx, opts) {
   // sound question shows the bar anyway: the option was switched on for it.
   let screen = { at: 0, ok: true, p: null };
   function screenOk() {
-    if (Date.now() - screen.at < o.screenMs) return Promise.resolve(screen.ok);
+    if (Math.abs(Date.now() - screen.at) < (screen.ok ? o.screenMs : o.darkMs)) return Promise.resolve(screen.ok);
     if (screen.p) return screen.p;
     const q = Promise.all([
       luna('luna://com.webos.service.tvpower/power/getPowerState', {}),
       luna('luna://com.webos.service.audio/getSoundOutput', {}),
     ]).then(
       r => {
-        const on = !r[0].state || r[0].state === 'Active',
+        // LG's screensaver counts as on: the window stays ready under it, and the press that ends it shows the bar
+        const on = !r[0].state || r[0].state === 'Active' || r[0].state === 'Screen Saver',
           out = !/^tv_speaker/.test(String(r[1].soundOutput || ''));
         screen = { at: Date.now(), ok: on && out, p: null };
         return screen.ok;
@@ -335,13 +346,16 @@ function create(ctx, opts) {
   // loopback, with the API token like our other apps): a change answers it at once and nothing is launched. Otherwise the app is
   // launched: one launch at a time, then the latest value. A page that was handed a change asks again within ackMs (it does so as soon
   // as it has shown it); one that does not has closed, and the latest value is launched. Each change has a number (seq) from the clock,
-  // so a page that outlived a restart of the service still takes the next one; the page tells which one it has (since).
-  let vseq = 0,
+  // so it only grows, also over a restart of the service; the page tells which one it has (since). A page from before this service
+  // started is told to close: it may be the page of the version before an update, and a new one is made ready.
+  let vseq = Date.now(),
     /** @type {any} */ cur = null, // the latest change to show, as the notify app's launch parameters with its seq
     sent = 0, // the latest seq handed to the page or to a launch
     seen = 0, // the latest seq the page said it has
     launching = false,
+    askedAt = 0, // when a page last asked, or was last answered
     /** @type {any} */ ackT = null;
+  const born = vseq; // every change counts on from here, also when the TV's clock is set back after its start
   /** @type {{res: any, t: any}[]} */ const waiters = [];
   // where the time goes, one line per change shown, in the service's log (RAM, /tmp): how it arrived (a speaker's event or the poll),
   // then milliseconds since it arrived: the TV's checks done (screen, sound output, app in front), the launch or the hand to the
@@ -458,8 +472,9 @@ function create(ctx, opts) {
       for (const k of Array.from(traces.keys())) if (k < shown) report(k, 0); // older ones it never said it showed
       report(shown, Date.now());
     }
-    if (!cfg().enabled) return reply(res, { stop: true });
+    if (!cfg().enabled || (since && since < born)) return reply(res, { stop: true });
     if (since > seen) seen = since;
+    askedAt = Date.now();
     clearTimeout(ackT);
     ackT = null;
     if (cur && cur.seq > since) return hand([{ res, t: null }]);
@@ -476,8 +491,12 @@ function create(ctx, opts) {
     };
     w.t = setTimeout(() => {
       drop();
+      askedAt = Date.now(); // still there while the TV is asked below (keepReady)
       if (!cfg().enabled) return reply(res, { stop: true });
-      screenOk().then(ok => reply(res, ok ? { idle: true } : { stop: true }));
+      screenOk().then(ok => {
+        askedAt = Date.now();
+        reply(res, !ok ? { stop: true } : always() ? { idle: true, stay: STAY_SECONDS } : { idle: true });
+      });
     }, o.holdMs);
     if (res.on) res.on('close', drop);
     waiters.push(w);
@@ -494,13 +513,65 @@ function create(ctx, opts) {
     if (typeof r.muted === 'boolean') st.muted = r.muted;
     if ((vol === null && !r.press) || (st.volume === vol && st.muted === mut)) return;
     const t = { how: how || 'event', at: Date.now() };
-    screenOk().then(ok => {
-      if (!ok || (st.state !== 'listening' && how !== 'hdmi')) return; // over HDMI it needs no speaker on the network
-      luna('luna://com.webos.applicationManager/getForegroundAppInfo', {}).then(
-        f => overlay((f && f.appId) || '', t),
-        () => overlay('', t)
-      );
-    });
+    const follows = () => cfg().enabled && (st.state === 'listening' || how === 'hdmi'); // over HDMI it needs no speaker on the network
+    // the open page asked a moment ago and the TV said yes then: shown at once, and the TV is asked again behind it
+    if (waiters.length && screen.ok && Math.abs(Date.now() - screen.at) < o.trustMs) {
+      if (!follows()) return;
+      overlay('', t);
+      return void screenOk();
+    }
+    const g = gen;
+    const look = left =>
+      screenOk().then(ok => {
+        if (g !== gen || !follows()) return;
+        // the remote was pressed, so someone is there: the TV is just waking, or its sound is moving to the soundbar
+        if (!ok) return void (how === 'hdmi' && left > 0 && later(o.darkMs, () => look(left - 1)));
+        if (always()) return overlay('', t);
+        luna('luna://com.webos.applicationManager/getForegroundAppInfo', {}).then(
+          f => overlay((f && f.appId) || '', t),
+          () => overlay('', t)
+        );
+      });
+    look(o.darkTries);
+  }
+
+  // the bar's window kept ready, so also the first change shows at once: after a start of the TV, on an HDMI input, after a film, after
+  // LG's screensaver. Only where the window cannot take the remote (tvprofile.js notifyWindow: 'topui'); elsewhere it opens with the
+  // first change and stays for STAY_SECONDS, as before. A page that waits (or just did) is ready; with none, and the screen on and the
+  // sound on the soundbar, the notify app is opened with {ready}: it shows nothing and waits.
+  const always = () => ((ctx.profile && ctx.profile.get && ctx.profile.get()) || {}).notifyWindow === 'topui';
+  /** @type {any} */ let readyTimer = null;
+  let readyTick = 0,
+    gaveUp = false,
+    /** @type {number[]} */ starts = [];
+  async function keepReady() {
+    const now = Date.now();
+    if (now - readyTick > o.readyMs + o.wakeGapMs) {
+      starts = []; // the TV woke: tried anew
+      gaveUp = false;
+    }
+    readyTick = now;
+    if (!cfg().enabled || !always() || gaveUp || Math.abs(now - born) < o.readyStartMs) return;
+    if (waiters.length || launching || ackT || Math.abs(now - askedAt) < o.askMs) return;
+    if (!(await screenOk()) || waiters.length || launching || !cfg().enabled) return;
+    starts = starts.filter(t => now - t < o.readyWindowMs);
+    if (starts.length >= o.readyStarts) {
+      gaveUp = true;
+      return console.log('sonos: the TV keeps closing the bar; it opens with the next change instead');
+    }
+    starts.push(now);
+    vseq = Math.max(vseq + 1, now); // newer than any change before it, so the page shows none of them
+    launching = true;
+    const n = notify();
+    await Promise.resolve(n ? n.show({ kind: 'volume', ready: true, stay: STAY_SECONDS, seq: vseq }, true) : null).catch(() => {});
+    launching = false;
+    askedAt = Date.now(); // the page needs a moment to start and ask
+    deliver();
+  }
+  function readyPlan() {
+    clearInterval(readyTimer);
+    readyTick = Date.now();
+    readyTimer = cfg().enabled ? setInterval(() => keepReady().catch(() => {}), o.readyMs) : null;
   }
 
   // the event port: NOTIFY from the followed speaker, on the current subscription's path, nothing else
@@ -741,6 +812,7 @@ function create(ctx, opts) {
     unsubscribe();
     wait = 0;
     lgPlan();
+    readyPlan();
     if (c.enabled) hdmi.start(r => cfg().enabled && apply(r, 'hdmi'));
     else hdmi.stop();
     if (!c.enabled) {

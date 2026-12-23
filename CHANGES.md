@@ -2566,3 +2566,20 @@ commit_ref: "feature/standby-volume-updates (the commit that adds this entry)"
 author: "Lance Sandino (with Claude Code)"
 timestamp: "2026-12-23T04:34:00Z"
 ```
+
+```yaml
+id: CU-20261223-05
+type: fix
+title: "The volume bar shows at once on the first press, on HDMI inputs and after the screensaver"
+description: "The bar's window was closed after ten minutes, after every change on an HDMI input and under LG's screensaver, and starting it again
+  took 0.4 to 3.1 s on the owner's TV; a press while the screen or the soundbar was waking was dropped, and that no was trusted for 3 s.
+  Where the window cannot take the remote (webOS 25) it is now kept ready while the screen is on, LG's screensaver counts as on, a no is
+  trusted for 0.3 s and a press is looked at again for about two seconds, and an open window gets the change before the TV is asked
+  (D-20261223-2). After three starts in ten minutes it is left alone until the TV wakes. Not yet timed on a TV."
+impact: medium
+affected_modules: ["helper/sonos.js", "helper/notify.js", "notify/app/index.html", "notify/app/appinfo.json", "docs/sonos.md", "DECISIONS.md"]
+related_tests: ["tools/test/sonos.test.js"]
+commit_ref: "feature/standby-volume-updates (the commit that adds this entry)"
+author: "Lance Sandino (with Claude Code)"
+timestamp: "2026-12-23T04:35:00Z"
+```
