@@ -10,13 +10,16 @@
 // launcher, rather than a question no one can answer. Only where tvprofile.js says lgScreensaver: 'bus' (webOS 22, and webOS 25 and
 // newer, where this was tried): on webOS 23 and 24 nothing is registered either, since a registered client that answers wrong is the
 // same fault, and while the TV's version is not known yet (the very first start, before the profile is read) it waits for it.
-// Ours (the photos, saver.js) when the screensaver is on and has photos and the TV is not on an HDMI input (a console or a set-top box
-// is in use even when the remote is not): LG is told no, and Home is opened with {saver: 'start', from: the app that was in front}, so
-// the launcher shows the photos and a key goes back to that app. Otherwise LG decides, as before this launcher.
-// Music in the app on screen (Spotify): LG does not count sound as use and asks three minutes after the last key. LG is told no, and
-// Home is not opened: bringing it forward makes LG end the app's media pipeline, so the music stopped (the owner's TV, 2026-11-23, five
-// times in 23 minutes). LG's media service names each pipeline's app and what it holds; sound without a picture decoder is music (a
-// pipeline with a video decoder is a paused video: LG does not ask while a video plays), and the photos come over that as before.
+// Ours (the photos, saver.js) when the screensaver is on and has photos and Home is in front: LG is told no, and Home is told to show
+// the photos ({saver: 'start'}). Over an HDMI input (a console or a set-top box is in use even when the remote is not) LG decides, as
+// before this launcher.
+// An app in front is left there: Home never comes over it. Bringing Home forward sends the app to the background and makes LG end its
+// media pipeline, so a paused video or a place in a menu was lost three minutes after the last key (the owner's TV, 2026-12-23, twice
+// over Netflix in six minutes), and music stopped (2026-11-23, five times in 23 minutes). LG asks every three minutes (180 s) while
+// nothing is pressed. It is told no at first; when the app has been idle for about twelve minutes (the fourth question in a row), it is
+// told yes, and LG's own screensaver covers the still picture without closing the app. A longer gap between two questions means a key
+// was pressed or something played: the count starts again. Music (a pipeline for sound without a picture decoder, as Spotify holds one)
+// is told no for as long as it plays, since LG does not count sound as use.
 // Every answer is kept in a short record on the TV's storage (screensaver-answers.log, the last 40), with how long it took and what LG
 // replied ("The response is too late", an invalid parameter): the service's own log is in /tmp and gone after the reboot such a fault
 // causes, so this is what says why LG counted an answer as missing.
@@ -57,6 +60,10 @@ function create(ctx, opts) {
       profileWaitMs: 2000, // the first wait for the TV's version when it is not known yet (then longer, up to maxWaitMs)
       minWaitMs: 1000,
       maxWaitMs: 30000,
+      restMs: 8.5 * 60 * 1000, // over an app: LG's screensaver from this long after the first question (3 + 9 minutes without a key)
+      gapMs: 5.5 * 60 * 1000, // two questions further apart than this do not belong to the same rest
+      mediaMs: 1000, // how long LG's media service may take, inside the 3000 ms LG waits for the answer
+      now: () => Date.now(),
       proc: P.PROC,
       kill: (pid, sig) => process.kill(pid, sig),
       record: path.join(P.D, 'screensaver-answers.log'),
@@ -135,6 +142,33 @@ function create(ctx, opts) {
     if (lg !== 'ok') log('LG did not take the answer (' + lg + ', ' + entry.ms + ' ms)');
     return entry;
   }
+  // is the app playing music? Asked before the answer, so it may not take long; no answer in time is no
+  function playing(app) {
+    return new Promise(resolve => {
+      const t = setTimeout(() => resolve(false), o.mediaMs);
+      ctx.luna('luna://com.webos.media/getActivePipelines', {}).then(
+        r => {
+          clearTimeout(t);
+          resolve(music(r, app));
+        },
+        () => {
+          clearTimeout(t);
+          resolve(false);
+        }
+      );
+    });
+  }
+  // how long the app in front has rested, by LG's questions: 0 at the first one
+  const rest = { app: '', first: 0, last: 0 };
+  function rested(app) {
+    const now = o.now();
+    if (rest.app !== app || now - rest.last > o.gapMs || now < rest.last) {
+      rest.app = app;
+      rest.first = now;
+    }
+    rest.last = now;
+    return now - rest.first;
+  }
   async function asked(ts) {
     t0 = Date.now();
     if (!ours()) {
@@ -150,12 +184,23 @@ function create(ctx, opts) {
       await answer(ts, true, fg);
       return log('LG asked over ' + fg + ', left to LG (an HDMI input)');
     }
-    await answer(ts, false, fg); // before anything else is looked at: LG waits for it
-    const over = fg && fg !== HOME ? fg : '';
-    if (over && music(await ctx.luna('luna://com.webos.media/getActivePipelines', {}).catch(() => null), over))
-      return log('LG asked over ' + over + ', music is playing: told no, nothing shown');
-    await ctx.luna('luna://com.webos.applicationManager/launch', { id: HOME, params: { saver: 'start', from: over } }).catch(() => null);
-    log('LG asked' + (over ? ' over ' + over : '') + ', ours shown on Home');
+    if (fg && fg !== HOME) {
+      const ms = rested(fg);
+      if (ms < o.restMs) {
+        await answer(ts, false, fg);
+        return log('LG asked over ' + fg + ', told no: the app stays as it is (' + Math.round(ms / 60000) + ' min since the first time)');
+      }
+      if (await playing(fg)) {
+        await answer(ts, false, fg);
+        return log('LG asked over ' + fg + ', music is playing: told no, nothing shown');
+      }
+      await answer(ts, true, fg);
+      return log('LG asked over ' + fg + ", idle for a while: LG's own screensaver, the app stays open under it");
+    }
+    rest.app = '';
+    await answer(ts, false, fg); // before anything else is done: LG waits for it
+    await ctx.luna('luna://com.webos.applicationManager/launch', { id: HOME, params: { saver: 'start', from: '' } }).catch(() => null);
+    log('LG asked, ours shown on Home');
   }
   function again() {
     if (stopped) return;

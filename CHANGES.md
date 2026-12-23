@@ -2549,3 +2549,20 @@ commit_ref: "feature/standby-volume-updates (the commit that adds this entry)"
 author: "Lance Sandino (with Claude Code)"
 timestamp: "2026-12-23T04:33:00Z"
 ```
+
+```yaml
+id: CU-20261223-04
+type: fix
+title: "A paused film or an open menu keeps its place: Home no longer comes over an idle app"
+description: "LG asks for a screensaver three minutes after the last key, and the service answered by opening Home with the photos, which sends the
+  app to the background and ends its video (twice over Netflix within six minutes on the owner's TV on 2026-12-23). Over an app the
+  answer is now no for about twelve minutes and then yes, so LG's own screensaver covers the picture and the app stays open under it;
+  music is still never covered, HDMI inputs are left to LG as before, and the photos show only from Home (D-20261223-1). That LG's
+  screensaver shows over a paused app after the yes has not been seen on a TV yet."
+impact: medium
+affected_modules: ["helper/lgscreensaver.js", "app/src/js/saver.js", "docs/screensaver.md", "DECISIONS.md"]
+related_tests: ["tools/test/lgscreensaver.test.js"]
+commit_ref: "feature/standby-volume-updates (the commit that adds this entry)"
+author: "Lance Sandino (with Claude Code)"
+timestamp: "2026-12-23T04:34:00Z"
+```

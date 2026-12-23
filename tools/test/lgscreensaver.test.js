@@ -2,8 +2,8 @@
 // connection (Handle) holds the subscription and delivers a question; the answer must go out on that same connection, as tvpowerd
 // takes an answer only from the connection that registered (an answer from another luna-send was refused on the owner's TV: "[setNack]
 // ... clientName: cleanyourtv is not exist", then the timeout and a fault reboot at standby). The answer goes out at once: no (and Home
-// opened with the photos and the app that was in front) when the screensaver is ours, yes when it is off or has no photos, yes over an
-// HDMI input. Each answer is kept in a short record with LG's reply. LG's responseScreenSaverRequest takes the timestamp only as a
+// told to show the photos) when the screensaver is ours and Home is in front, yes when it is off or has no photos, yes over an HDMI
+// input. An app in front stays there: no at first, and after about twelve minutes yes, so LG's own screensaver covers it. Each answer is kept in a short record with LG's reply. LG's responseScreenSaverRequest takes the timestamp only as a
 // string, and the answer carries it unchanged. Without the bus module nothing is registered. A subscription that ends is asked again.
 // Only on webOS 22 and from webOS 25 on (tvprofile.js lgScreensaver: 'bus', where this was tried): on webOS 23 and 24 nothing is
 // registered, and while the TV's version is not known yet it waits for it.
@@ -86,7 +86,7 @@ run(async () => {
   let r = await once(on, 'netflix');
   const sub = r.bus.subs[0],
     resp = r.bus.calls.filter(x => /responseScreenSaverRequest/.test(x.uri))[0],
-    launch = r.luna.filter(x => /applicationManager\/launch/.test(x[0]))[0];
+    launched = x => x.luna.filter(l => /applicationManager\/launch/.test(l[0]));
   ok(
     !!sub &&
       sub.args.subscribe === true &&
@@ -105,10 +105,7 @@ run(async () => {
     'the answer goes out on the connection that registered (never through another luna-send), with the timestamp unchanged: ' +
       JSON.stringify(r.bus.calls)
   );
-  ok(
-    !!launch && launch[1].id === 'com.webos.app.home' && launch[1].params.saver === 'start' && launch[1].params.from === 'netflix',
-    'ours: Home opens with the photos and the app that was in front'
-  );
+  ok(!launched(r).length, 'over an app Home is not opened: the app stays in front, as it is');
   let rec = fs
     .readFileSync(record, 'utf8')
     .trim()
@@ -152,45 +149,118 @@ run(async () => {
       !r.luna.some(x => /applicationManager\/launch/.test(x[0])),
     'over an HDMI input: left to LG'
   );
-  // music in the app on screen: LG is told no and Home stays where it is (bringing it forward ends the app's media pipeline, so the
-  // music stops). The pipelines are as the owner's TV listed them while Spotify played (2026-11-23)
+  r = await once(on, 'com.webos.app.home');
+  ok(
+    r.bus.calls.some(x => /responseScreenSaverRequest/.test(x.uri) && x.args.ack === false) &&
+      launched(r).length === 1 &&
+      launched(r)[0][1].id === 'com.webos.app.home' &&
+      launched(r)[0][1].params.saver === 'start' &&
+      !launched(r)[0][1].params.from,
+    'Home in front: LG told no, and Home shows the photos'
+  );
+  // An app in front, asked again and again as LG does (every 180 s without a key): Home never comes over it, since that ends a paused
+  // video and loses the place in the app (the owner's TV, 2026-12-23). No for the first questions, then yes: LG's own screensaver
+  // covers the picture and the app stays open. asks: [minute, app in front]; the pipelines are as the owner's TV listed them
   {
-    const idle = { id: '_37CRA28TeML4Nb', type: 'vtclient', sub_type: 'card', is_foreground: false, resource: [] };
-    const music = app => ({
+    const media = (app, held) => ({
       id: '_vMWjQq8t2NTdkA',
       type: 'media',
       sub_type: 'card',
       appStatus: 6,
       currentAppId: app,
       is_foreground: true,
-      resource: [{ index: 3, resource: 'PCMMC' }],
+      resource: held.map((x, i) => ({ index: i, resource: x })),
     });
-    const av = { id: '_eiJFQq8yOib9kS', type: 'avconnector', currentAppId: 'spotify-beehive', is_foreground: true, resource: [] };
-    const opened = x => x.luna.some(l => /applicationManager\/launch/.test(l[0]));
-    const no = x => x.bus.calls.some(c => /responseScreenSaverRequest/.test(c.uri) && c.args.ack === false);
-    let m = await once(on, 'spotify-beehive', { pipelines: [idle, av, music('spotify-beehive')] });
+    const idle = { id: '_37CRA28TeML4Nb', type: 'vtclient', sub_type: 'card', is_foreground: false, resource: [] };
+    const music = app => media(app, ['PCMMC']),
+      paused = app => media(app, ['ADEC', 'SVP_CPB', 'DVR_HANDLE', 'VBM_HANDLE', 'VDEC', 'VDEC', 'IP1']);
+    async function asks(list, pipelines, opts) {
+      const bus = fakeBus(),
+        luna = [];
+      let now = 1e12,
+        fg = '';
+      const part = S.create(
+        {
+          config: memoryConfig(on),
+          profile: webOS25,
+          feature: featureOf(3),
+          luna: async uri => {
+            luna.push(uri);
+            if (/getForegroundAppInfo/.test(uri)) return { returnValue: true, appId: fg };
+            if (/getActivePipelines$/.test(uri)) return typeof pipelines === 'function' ? pipelines() : pipelines;
+            return { returnValue: true };
+          },
+        },
+        Object.assign({ bus: () => bus, record, keep: 3, now: () => now, mediaMs: 60, proc: path.join(tmp, 'no-proc') }, opts)
+      );
+      part.start();
+      await sleep(20);
+      const start = now;
+      for (const [min, app] of list) {
+        now = start + min * 60000;
+        fg = app;
+        const n = bus.calls.length;
+        bus.ask('t:' + min);
+        for (let i = 0; i < 60 && bus.calls.length === n; i++) await sleep(5);
+        await sleep(15);
+      }
+      part.stop();
+      return {
+        said: bus.calls.map(c => (c.args.ack ? 'yes' : 'no')).join(' '),
+        opened: luna.filter(u => /applicationManager\/launch/.test(u)).length,
+        media: luna.filter(u => /getActivePipelines/.test(u)).length,
+        last: part.status().last,
+      };
+    }
+    const every3 = (app, n) => Array.from({ length: n }, (_, i) => [i * 3, app]);
+    let m = await asks(every3('netflix', 4), [idle, paused('netflix')]);
     ok(
-      no(m) && !opened(m) && /music/.test(m.part.status().last),
-      'music in the app on screen: LG told no, Home not opened: ' + m.part.status().last
+      m.said === 'no no no yes' && !m.opened && /own screensaver/.test(m.last),
+      "a paused video: left alone for about twelve minutes, then LG's own screensaver, never Home: " + m.said + ', ' + m.last
     );
-    m = await once(on, 'spotify-beehive', { pipelines: [idle] });
-    ok(no(m) && opened(m), 'the same app with nothing playing: the photos as before');
-    m = await once(on, 'spotify-beehive', { pipelines: [idle, music('netflix')] });
-    ok(opened(m), "another app's sound is not the app on screen's");
-    // a picture is decoded too: LG does not ask while a video plays, so this one is paused
-    const video = music('youtube.leanback.v4');
-    video.resource = [
-      { index: 0, resource: 'VDEC' },
-      { index: 0, resource: 'ADEC' },
-    ];
-    m = await once(on, 'youtube.leanback.v4', { pipelines: [video] });
-    ok(opened(m), 'a paused video: the photos as before');
-    m = await once(on, 'spotify-beehive', { pipelines: { returnValue: false, errorText: 'no' } });
-    ok(no(m) && opened(m), 'the media service does not answer: the photos as before');
-    m = await once(on, 'com.webos.app.home', { pipelines: [music('com.webos.app.home')] });
-    ok(opened(m), "Home in front: the page's own rules decide, as before");
-    m = await once({ saver: { on: false } }, 'spotify-beehive', { pipelines: [music('spotify-beehive')] });
-    ok(!m.luna.some(l => /getActivePipelines/.test(l[0])), 'switched off: nothing is asked');
+    m = await asks(every3('netflix', 4), [idle]);
+    ok(m.said === 'no no no yes' && !m.opened, 'the same in an app with nothing playing (its menus): ' + m.said);
+    m = await asks(every3('spotify-beehive', 6), [idle, music('spotify-beehive')]);
+    ok(
+      m.said === 'no no no no no no' && !m.opened && /music/.test(m.last),
+      'music in the app on screen is never covered: ' + m.said + ', ' + m.last
+    );
+    m = await asks(every3('spotify-beehive', 4), [idle, music('netflix')]);
+    ok(m.said === 'no no no yes', "another app's sound is not the app on screen's: " + m.said);
+    // the video went on for a while (LG does not ask then), and is paused again: the count starts anew
+    m = await asks(
+      every3('netflix', 3).concat([
+        [40, 'netflix'],
+        [43, 'netflix'],
+        [46, 'netflix'],
+        [49, 'netflix'],
+      ]),
+      [paused('netflix')]
+    );
+    ok(m.said === 'no no no no no no yes', 'after the video went on, a new pause has its whole time again: ' + m.said);
+    m = await asks(
+      every3('netflix', 3).concat([
+        [9, 'youtube.leanback.v4'],
+        [12, 'youtube.leanback.v4'],
+      ]),
+      []
+    );
+    ok(m.said === 'no no no no no', 'another app has its own time: ' + m.said);
+    m = await asks(
+      every3('netflix', 3).concat([
+        [9, 'com.webos.app.home'],
+        [12, 'netflix'],
+      ]),
+      []
+    );
+    ok(m.said === 'no no no no no' && m.opened === 1, 'Home in between shows the photos, and the app starts anew after it: ' + m.said);
+    m = await asks(every3('netflix', 4), { returnValue: false, errorText: 'no' });
+    ok(m.said === 'no no no yes', 'the media service answers with an error: as without music: ' + m.said);
+    m = await asks(every3('netflix', 4), () => new Promise(() => {}));
+    ok(m.said === 'no no no yes', 'the media service does not answer: LG still gets its answer in time: ' + m.said);
+    ok(m.media === 1, 'and it is asked only when the answer depends on it');
+    const off = await once({ saver: { on: false } }, 'spotify-beehive', { pipelines: [music('spotify-beehive')] });
+    ok(!off.luna.some(l => /getActivePipelines/.test(l[0])), 'switched off: nothing is asked');
   }
   // without LG's bus module nothing is registered: a question no one can answer is worse than LG's own screensaver
   {

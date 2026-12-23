@@ -5794,8 +5794,8 @@ var SAVER = (function () {
 
   /* LG's screensaver question is answered by the service (helper/lgscreensaver.js), at once: a page can answer late (in the
      background, reloading), and LG counts a late answer as a fault and reboots the TV at its next standby. When the photos are ours
-     the service opens Home with {saver: 'start', from: the app that was in front}; the photos then show here, and a key goes back to
-     that app (wake). Not over Live TV. */
+     and Home is in front, the service tells Home to show them ({saver: 'start'}). An app in front is left alone, so its from is empty;
+     a from (an app's id) is still taken, and a key then goes back to that app (wake). Not over Live TV. */
   document.addEventListener('webOSRelaunch', function () {
     var p = {};
     try {
