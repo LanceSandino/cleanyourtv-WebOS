@@ -1197,6 +1197,14 @@ function build() {
     dim: busy,
     fn: openChannel,
   });
+  /* Home's question about a new version (app/src/js/updateask.js), at most once a day */
+  rows.push({
+    label: 'Ask on Home about updates',
+    sub: onoff(st.options.updateAsk !== false),
+    fn: function () {
+      opt({ updateAsk: st.options.updateAsk === false });
+    },
+  });
   /* where updates come from: a warning when it is not this project's repository (D/source can name another) */
   var sec = st.security || {};
   if (sec.source)

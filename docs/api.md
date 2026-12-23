@@ -24,6 +24,7 @@ you can call it from a shell on the TV (for example over SSH).
 | `GET /api/live/status`, `/api/live/channels`, `/api/live/epg` | Live TV data |
 | `POST /api/live/settings`, `/api/live/refresh`, `/api/live/reset` | Live TV setup |
 | `GET /api/manager/status` | Versions, updates, options, hook state |
+| `GET /api/manager/notice`, `POST` `{asked: true}` or `{skip: key}` | The update Home should ask about now: `{version, installed, key}`, or `{version: ""}` when there is none, it was asked in the last 20 hours, or that version is not wanted |
 | `GET /api/appupdates` | LG's store apps with an update: `apps` (`id`, `title`, `version`, `required`: LG wants it before the app opens, `firmware`: needs newer TV software, `blocked`), `updating`, `queued`, `last` (the results). Read from LG's own list (pkgUpdate statusAll) when asked |
 | `POST /api/appupdates/update` | `{"id": "..."}` or `{"all": true}`: queued and installed one at a time as LG's store installs them (pkgInstall install); never the app on screen; cancelled after ten minutes |
 | `GET /api/appupdates/state` | `updating`, `queued`, `last`, without asking LG (read while updates run) |

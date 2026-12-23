@@ -682,5 +682,15 @@
  "Your firmware is not in the compatibility list and LG’s Home looks different. This tries it anyway; a failed start restarts the TV with LG’s Home.": "Je firmware staat niet in de compatibiliteitslijst en LG’s Home ziet er anders uit. Dit probeert het toch; een mislukte start herstart de TV met LG’s Home.",
  "Your M3U playlist and its XMLTV guide. Choose it to set up: a QR code opens a page on your phone where you enter the playlist address and the 6-digit code shown here.": "Je M3U-afspeellijst en de XMLTV-gids. Kies hem om in te stellen: een QR-code opent een pagina op je telefoon waar je het adres van de afspeellijst en de 6-cijferige code van hier invult.",
  "Your own photos behind Home: uploaded from a phone, or synced from Immich albums. Switch them on in the launcher: Customize > Wallpapers.": "Je eigen foto’s achter Home: geüpload met een telefoon of gesynchroniseerd uit Immich-albums. Zet ze aan in de launcher: Aanpassen > Wallpapers.",
- "Your playlist": "Je afspeellijst"
+ "Your playlist": "Je afspeellijst",
+ "CleanYourTV %s is ready": "CleanYourTV %s is klaar",
+ "You have %s. The TV stays on; Home opens again by itself when it is done, in a minute or two.": "Je hebt %s. De tv blijft aan; Home opent vanzelf weer als het klaar is, over een minuut of twee.",
+ "asks again tomorrow": "vraagt het morgen weer",
+ "Update now": "Nu bijwerken",
+ "Not this version": "Deze versie niet",
+ "asks for the next one": "vraagt het bij de volgende",
+ "Updating CleanYourTV to %s...": "CleanYourTV wordt bijgewerkt naar %s...",
+ "The update did not finish. Open the CleanYourTV app to see why.": "De update is niet afgerond. Open de app CleanYourTV om te zien waarom.",
+ "CleanYourTV %s is installed.": "CleanYourTV %s is geïnstalleerd.",
+ "Ask on Home about updates": "Op Home vragen over updates"
 }

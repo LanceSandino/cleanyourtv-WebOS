@@ -688,5 +688,15 @@
  "Your firmware is not in the compatibility list and LG’s Home looks different. This tries it anyway; a failed start restarts the TV with LG’s Home.": "Tu firmware no está en la lista de compatibilidad y el Inicio de LG es distinto. Esto lo intenta igualmente; un inicio fallido reinicia el televisor con el Inicio de LG.",
  "Your M3U playlist and its XMLTV guide. Choose it to set up: a QR code opens a page on your phone where you enter the playlist address and the 6-digit code shown here.": "Tu lista M3U y su guía XMLTV. Elígela para configurarla: un código QR abre una página en tu móvil donde introduces la dirección de la lista y el código de 6 cifras que se muestra aquí.",
  "Your own photos behind Home: uploaded from a phone, or synced from Immich albums. Switch them on in the launcher: Customize > Wallpapers.": "Tus propias fotos detrás de Inicio: subidas desde el móvil o sincronizadas de álbumes de Immich. Actívalas en el launcher: Personalizar > Wallpapers.",
- "Your playlist": "Tu lista"
+ "Your playlist": "Tu lista",
+ "CleanYourTV %s is ready": "CleanYourTV %s está disponible",
+ "You have %s. The TV stays on; Home opens again by itself when it is done, in a minute or two.": "Tienes %s. La TV sigue encendida; Home se abre de nuevo solo al terminar, en uno o dos minutos.",
+ "asks again tomorrow": "vuelve a preguntar mañana",
+ "Update now": "Actualizar ahora",
+ "Not this version": "Esta versión no",
+ "asks for the next one": "pregunta por la siguiente",
+ "Updating CleanYourTV to %s...": "Actualizando CleanYourTV a %s...",
+ "The update did not finish. Open the CleanYourTV app to see why.": "La actualización no terminó. Abre la app CleanYourTV para ver por qué.",
+ "CleanYourTV %s is installed.": "CleanYourTV %s está instalado.",
+ "Ask on Home about updates": "Preguntar en Home por las actualizaciones"
 }

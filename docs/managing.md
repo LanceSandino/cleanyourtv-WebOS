@@ -6,6 +6,10 @@ Open **CleanYourTV**. The **CleanYourTV** row updates both parts of the latest G
 background part) and the **launcher** (the home screen), each checked against its SHA-256 file. The two have their own version
 numbers (for example release 1.6.18 with launcher 1.5.13); the row shows the release, and the launcher's below it.
 
+- **Home asks by itself** when a newer version is out: **Later** (it asks again the next day), **Update now**, or **Not this
+  version** (it asks again when there is a newer one). The TV looks for updates a minute after it starts and every twelve hours after
+  that. The question comes only on Home, when nobody is pressing keys and no menu, Live TV, search or screensaver is open, never over
+  an app. **More** > **Ask on Home about updates** in the CleanYourTV app switches it off.
 - The service is updated first; once it runs, it installs the launcher of the same release. It does that by itself too after an
   update from the Homebrew Channel or `ares-install`, but only while Home or this app is in front (installing a launcher brings Home
   forward), and only once for each release, so a launcher put back by hand stays.
