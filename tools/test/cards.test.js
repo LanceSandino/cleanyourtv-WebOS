@@ -30,8 +30,10 @@ run(async () => {
   // Open-Meteo stand-ins: the forecast and the place search
   let asked = 0;
   const geo = [];
+  let garbled = false; // an answer that is not JSON
   const om = await serve((rq, rs) => {
     rs.writeHead(200, { 'content-type': 'application/json' });
+    if (garbled) return rs.end('<html>internal/path');
     if (/\/search/.test(rq.url)) geo.push(rq.url);
     if (/\/search.*name=90210/.test(rq.url))
       return rs.end(
@@ -151,6 +153,18 @@ run(async () => {
   );
   r = await call(cards, '/api/cards/weather', 'POST', { lat: 'x' });
   ok(r.j.error === 'no place chosen', 'no weather without a place');
+  // the forecast answers with something else (and nothing is kept for this place): a fixed sentence, the detail in the log
+  const wlog = [],
+    wreal = console.log;
+  garbled = true;
+  console.log = m => wlog.push(String(m));
+  r = await call(cards, '/api/cards/weather', 'POST', { lat: 10, lon: 10 });
+  console.log = wreal;
+  garbled = false;
+  ok(
+    r.j.error === 'the weather could not be read' && wlog.some(l => /weather: /.test(l)),
+    'a forecast that fails is told as a fixed sentence: ' + JSON.stringify(r.j)
+  );
   // the manager: a weather card's place by its ZIP code, and its choices, without the phone
   r = await call(cards, '/api/cards/place', 'POST', { slot: 'side', zip: '90210' });
   ok(/choose the weather card/.test(r.j.error || ''), 'a ZIP code needs a weather card in that place');

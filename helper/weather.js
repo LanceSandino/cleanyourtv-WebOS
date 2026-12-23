@@ -6,6 +6,7 @@
 //                       search(name, lang, country?) -> [{name, area, lat, lon, country}] }
 const fs = require('fs');
 const fetch = require('./fetch');
+const web = require('./web');
 const FORECAST = process.env.CYTV_WEATHER_URL || 'https://api.open-meteo.com/v1/forecast',
   GEO = process.env.CYTV_GEO_URL || 'https://geocoding-api.open-meteo.com/v1/search',
   EVERY = 30 * 60 * 1000,
@@ -88,7 +89,8 @@ function create(opts) {
     try {
       return await busy[key];
     } catch (e) {
-      return had && Date.now() - had.at < OLD ? had : { error: String(e.message || e) };
+      if (had && Date.now() - had.at < OLD) return had;
+      return { error: web.fail(e, 'weather', 'the weather could not be read', ['no weather for this place']) };
     }
   }
   // places by name (the phone page) or postal code (the TV), in one country when it is given (two letters)
