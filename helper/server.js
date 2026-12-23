@@ -65,7 +65,7 @@ function create(opts) {
       return await f.handle(req, res, u, web.body);
     } catch (e) {
       console.error(f.name + ': ' + u + ': ' + ((e && e.stack) || e));
-      if (!res.headersSent) web.json(res, { error: String(e) }, 500);
+      if (!res.headersSent) web.json(res, { error: 'the request failed' }, 500);
       else res.end();
     }
   });

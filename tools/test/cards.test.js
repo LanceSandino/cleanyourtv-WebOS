@@ -248,6 +248,18 @@ run(async () => {
   ok(p.j.entities.length === 3 && p.j.entities[0].id === 'light.living', 'the phone page lists the entities to choose from');
   await call(cards, '/api/cards/ha/toggle', 'POST', { id: 'light.living' }); // forgets the kept states
   has.server.close();
+  const hreal2 = console.log,
+    halog = [];
+  console.log = m => halog.push(String(m));
+  const gone = await call(cards, '/api/cards/ha', 'POST', { ids: ['light.living'] });
+  const gone2 = await call(cards, '/api/cards/ha/toggle', 'POST', { id: 'light.living' });
+  console.log = hreal2;
+  ok(
+    gone.j.error === 'Home Assistant could not be reached' &&
+      gone2.j.error === 'Home Assistant could not be reached' &&
+      halog.some(l => /cards: ha states: /.test(l)),
+    'a Home Assistant that is gone is told as a fixed sentence, the detail is logged: ' + JSON.stringify([gone.j, gone2.j])
+  );
   // Home Assistant gone: the phone page gets a fixed sentence, not the connection error (an address, a code)
   const hlog = [],
     hreal = console.log;
