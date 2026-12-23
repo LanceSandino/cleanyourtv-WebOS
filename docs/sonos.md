@@ -68,15 +68,17 @@ rm /var/run/tvconfig/rmm/*/com.webos.surfacemanager.json && \
 4. **When the events do not arrive.** If no event reaches the TV within eight seconds (a firewall between the two, for example), the
    service reads the volume once a second instead, and only while the screen is on.
 5. **Showing it.** A change starts the hidden notify app (the one that shows [picture notifications](notifications.md)) with the
-   new volume. It does not take the remote, and the remote's volume and mute keys do not close it. Starting that app takes 1 to 2
-   seconds on webOS 25, so after the bar fades its window stays open, empty and transparent, for ten minutes. While it is open, the
+   new volume. It does not take the remote, and the remote's volume and mute keys do not close it. Starting that app takes 1 to 3
+   seconds on webOS 25, so its window is kept ready there, empty and transparent: the service opens it a minute after the TV started
+   and again after standby, on every app and HDMI input, and looks every 15 seconds whether it is still there. While it is open, the
    page waits on the service for the next change (a request on the TV's own loopback address, with the same token as the other
    apps), and the service answers it as soon as the volume changes: the bar moves at once, without starting the app again. Only one
-   start of the app runs at a time; changes that come meanwhile show as the latest value. The first change after a pause of more
-   than ten minutes (or after a restart) still waits for the app to start. Over an HDMI input (a console, a set-top box) the window
-   closes as soon as the bar fades: an open window over the picture may make the TV lower its HDR brightness (`HDMI_STAY_SECONDS`
-   in `helper/sonos.js`, until that is measured). While the option is off nothing waits, and a waiting page is told to stop when the
-   option is switched off or the screen is off.
+   start of the app runs at a time; changes that come meanwhile show as the latest value. A press while the
+   screen or the soundbar is just waking (after LG's screensaver, a film, a change of input) is looked at again for about two
+   seconds, so it shows once they are there. If the TV closes the window three times in ten minutes, it is left closed until the TV
+   wakes again, and a change then starts the app. Below webOS 25 the window could take the remote, so it is not kept ready: it opens
+   with the first change, stays for ten minutes over an app, and closes with the bar over an HDMI input. While the option is off
+   nothing waits, and a waiting page is told to stop when the option is switched off or the screen is off.
 
 No Sonos account, no internet and no Sonos app are involved: everything stays on your local network.
 
@@ -100,7 +102,7 @@ sonos: bar 31 (poll, 2 more merged): checks 140 ms, launch 141 ms, shown 1630 ms
 ```
 
 `event` or `poll` says how it arrived (a poll reads once a second, so the change itself may be up to a second older); `checks` is when
-the TV's screen, sound output and app in front had been read; `wake` means it was handed to the open bar, `launch` that the notify app
+the TV's screen and sound output were known (0 to 1 ms when they had been read within the last minute); `wake` means it was handed to the open bar, `launch` that the notify app
 was started for it (`wake, no answer, launch`: the open bar did not take it, so it was started); `shown` is when the bar said it showed
 it (`-`: it never said, for example because its window closed); `merged` counts the changes that came before it went out. These lines
 are written only while the option is on, to the log in RAM, nothing to the TV's flash.
@@ -116,7 +118,7 @@ by the service itself); `helper/lgvolume.js` hides and shows LG's bar, on the TV
 | `GET /api/sonos/status`                                      | On or off, the chosen speaker (`null`: automatic), the speaker followed, the place, `hideLg` and `lgBar` (LG's own bar: `shown`, `hidden` or `unsupported`), the state (`off`, `searching`, `listening`, `not found`, `error`), `events` or `polling`, the volume and mute, `hdmi` (the soundbar's reports over HDMI: `off`, `starting`, `listening`, `stopped`, or `unsupported` on a TV without a CEC line) |
 | `POST /api/sonos/find`                                       | Searches the network (about three seconds); answers `{speakers: [{id, name, model, theater}]}`                                                                                                                                                                                                                                                                                                                |
 | `POST /api/sonos/set` `{enabled, speaker, position, hideLg}` | Changes the settings; `speaker` is an id from the last search, or `""` for automatic                                                                                                                                                                                                                                                                                                                          |
-| `GET /api/sonos/wait?since=<n>`                              | For the open notify app: answered as soon as there is a change newer than `n` (the volume bar's launch parameters with its `seq`), `{idle: true}` after 30 s without one, `{stop: true}` while the option is off or after a wait with the screen off                                                                                                                                                          |
+| `GET /api/sonos/wait?since=<n>`                              | For the open notify app: answered as soon as there is a change newer than `n` (the volume bar's launch parameters with its `seq`), `{idle: true}` after 30 s without one (with `stay`, the seconds to stay open, where the window is kept ready), `{stop: true}` while the option is off or after a wait with the screen off                                                                                                                                                          |
 
 The tests (`tools/test/sonos.test.js`) run against stand-in players on the computer, and check that every request a player receives
 is a search, a description, `GetVolume`, `GetMute` or a subscription.

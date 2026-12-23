@@ -61,8 +61,10 @@ setBoth('setKeyMask',[]);
 document.addEventListener('keydown',function(e){var k=e&&(e.keyCode||e.which);if(k===447||k===448||k===449||k===175||k===174||k===173)return;clearTimeout(timer);clearTimeout(vtimer);stopWait();card.classList.remove('on');vol.classList.remove('on');setTimeout(function(){try{window.close()}catch(e){}},300)},true);
 /* the window closes once neither the card nor the volume shows */
 /* the volume bar may keep the window open, empty, for a while after it fades (launch param stay, in seconds): starting this app takes
-   1 to 2 s on webOS 25, while a change that finds it open only wakes it (under 0.1 s), so the bar follows the remote at once */
+   1 to 3 s on webOS 25, while a change that finds it open only wakes it (under 0.1 s), so the bar follows the remote at once. The
+   service can open it ahead of the first change (launch param ready), and an answer without a change can renew the stay */
 var kept=false,keepT=0;
+function keep(stay){stay=Math.max(0,Math.min(1800,+stay||0));clearTimeout(keepT);kept=stay>0;if(kept)keepT=setTimeout(function(){kept=false;closeIdle()},stay*1000)}
 function volUp(){return kept||vol.classList.contains('on')||mu.classList.contains('on')}
 function closeIdle(){if(!volUp())stopWait();if(!kept&&!card.classList.contains('on')&&!vol.classList.contains('on')&&!mu.classList.contains('on')){try{window.close()}catch(e){}}}
 /* while the bar shows or the window is kept for it, the page waits on the service for the next change (GET /api/sonos/wait, a long
@@ -84,7 +86,7 @@ function waitNext(){
     if(x.status!==200||!j)return again();
     vx=null;vfails=0;
     if(j.stop){clearTimeout(keepT);clearTimeout(vtimer);kept=false;vol.classList.remove('on');mu.classList.remove('on');setTimeout(closeIdle,400);return}
-    if(j.kind==='volume'&&+j.seq>vseq)showVolume(j);else waitNext()};
+    if(j.kind==='volume'&&+j.seq>vseq)showVolume(j);else{if(+j.stay>0)keep(j.stay);waitNext()}};
   x.onerror=x.ontimeout=again;
   x.send(null)}
 function place(pos,wide){
@@ -95,8 +97,7 @@ function reveal(el){requestAnimationFrame(function(){requestAnimationFrame(funct
 /* the volume: each change while it shows only moves the fill and the number, and keeps it up a little longer. Shown at once, not
    after requestAnimationFrame: frames come late or not at all in an overlay window, and the bar must follow the remote */
 function showVolume(p){
-  var stay=Math.max(0,Math.min(1800,+p.stay||0));clearTimeout(keepT);kept=stay>0;
-  if(kept)keepT=setTimeout(function(){kept=false;closeIdle()},stay*1000);
+  keep(p.stay);
   var v=Math.max(0,Math.min(100,Math.round(+p.volume||0))),pos=/^(top|bottom)-(left|right)$/.test(p.position)?p.position:'top-left',s=vol.style,on=vol.classList.contains('on');
   s.left=s.right=s.top=s.bottom='auto';
   if(/left/.test(pos))s.left='64px';else s.right='64px';
@@ -125,7 +126,9 @@ function show(p){
   // load the picture first, then show the finished card in one go
   var im=new Image(),done=false,go=function(ok){if(done)return;done=true;if(ok){img.src=p.image;img.style.display='block'}else{img.style.display='none'}reveal(card)};
   im.onload=function(){go(true)};im.onerror=function(){go(false)};setTimeout(function(){go(false)},3000);im.src=p.image}
-function onLaunch(){var p={};try{p=JSON.parse(webOSSystem.launchParams||'{}')}catch(e){}if(p.kind==='volume')showVolume(p);else show(p)}
+/* opened ahead of the first change: nothing shows, the page only waits */
+function ready(p){keep(p.stay);if(+p.seq>vseq){vseq=+p.seq;vfails=0}waitNext()}
+function onLaunch(){var p={};try{p=JSON.parse(webOSSystem.launchParams||'{}')}catch(e){}if(p.kind==='volume'&&p.ready)ready(p);else if(p.kind==='volume')showVolume(p);else show(p)}
 document.addEventListener('webOSRelaunch',onLaunch);
 onLaunch();
 </script></body></html>
