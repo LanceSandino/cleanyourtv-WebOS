@@ -2625,3 +2625,16 @@ commit_ref: "feature/security-2026-12-22 (the commit that adds this entry)"
 author: "Lance Sandino"
 timestamp: "2026-12-23T03:51:00Z"
 ```
+
+```yaml
+id: CU-20261223-07
+type: fix
+title: "Fixed sentences for a failed dev build list and weather"
+description: "The two flows CodeQL alert js/stack-trace-exposure still traced to web.json after CU-20261222-1: the manager's dev build list and the weather card told a client the error's own message. Each now answers with a fixed sentence; the detail goes to the service log."
+impact: low
+affected_modules: ["helper/updates.js", "helper/weather.js"]
+related_tests: ["tools/test/updates.test.js", "tools/test/cards.test.js"]
+commit_ref: "feature/security-2026-12-22 (the commit that adds this entry)"
+author: "Lance Sandino"
+timestamp: "2026-12-23T10:15:00Z"
+```

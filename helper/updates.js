@@ -3,6 +3,7 @@
 // manager (manager.js) and, without the service, by selfupdate.js.
 const fs = require('fs');
 const P = require('./paths'),
+  web = require('./web'),
   fetch = require('./fetch'),
   exec = require('./exec'),
   { cmp } = require('./version');
@@ -416,7 +417,8 @@ function create(ctx) {
         : [];
       return { channel: channel(), builds };
     } catch (e) {
-      return { channel: channel(), builds: [], error: e.message === 'HTTP 404' ? '' : String(e.message || e) };
+      const error = e.message === 'HTTP 404' ? '' : web.fail(e, 'updates: builds', 'the dev builds could not be read');
+      return { channel: channel(), builds: [], error };
     }
   }
   // { tag: "dev" } or { tag: "" } for the stable releases (an old test-<branch> tag means dev); returns an error text or ''

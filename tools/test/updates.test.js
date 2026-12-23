@@ -24,7 +24,9 @@ run(async () => {
       ])
     ),
   });
+  let broken = false; // an answer that is not JSON
   const api = await serve((q, r) => {
+    if (broken) return r.end('<html>internal/path');
     const send = o => {
       r.writeHead(o ? 200 : 404, { 'content-type': 'application/json' });
       r.end(JSON.stringify(o || {}));
@@ -61,6 +63,17 @@ run(async () => {
   ok(
     r.j.builds.length === 1 && r.j.builds[0].tag === 'dev' && r.j.builds[0].build === 'abc1234' && r.j.builds[0].service === '1.5.4',
     'the list holds the dev build'
+  );
+  broken = true;
+  const logged = [],
+    realLog = console.log;
+  console.log = x => logged.push(String(x));
+  r = await ask('tests', 'GET');
+  console.log = realLog;
+  broken = false;
+  ok(
+    r.j.error === 'the dev builds could not be read' && logged.some(l => /updates: builds: /.test(l)),
+    'a failed look for the dev build is told as a fixed sentence, the detail is logged: ' + JSON.stringify(r.j)
   );
   r = await ask('channel', 'POST', { tag: 'test-../x' });
   ok(r.code === 400, 'a bad channel name is refused');
