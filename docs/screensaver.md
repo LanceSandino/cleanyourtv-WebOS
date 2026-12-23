@@ -39,16 +39,20 @@ photos too).
 ![The frame: Walnut, Modern, two landscape photos in a mat from the photo with the caption and the day under each](screenshots/saver-frame.jpg)
 
 **LG's screensaver.** Before the TV starts its own screensaver it asks the apps that registered for it. While the screensaver is on
-and there are photos, the service answers no at once and opens Home with the photos instead (the service, not the page: LG counts a
-late answer as a fault and then reboots the TV fully at its next standby, so a page in the background or reloading must not be the
-one to answer); otherwise LG's screensaver starts as before. When
-another app is on the screen (and idle), Home comes forward with the photos, and a key or the pointer goes straight back to that
-app; the Home key ends them and stays on Home. Never over an HDMI input: a game console or a set-top box is in use even when the
-remote is not (LG does not count a game controller), so there the launcher answers yes and LG decides, as it did before. Not over
-music either: when the app on the screen plays sound without a picture (Spotify, say), the answer is no and nothing is shown, because
-Home coming forward ends that app's sound (LG stops an app's media when it leaves the screen). A video that is paused is not music:
-the photos come as usual. Whether a
-TV asks Home at all depends on the firmware: if LG's screensaver still appears, set **Starts after** shorter than LG's.
+and there are photos, the service answers at once (the service, not the page: LG counts a late answer as a fault and then reboots the
+TV fully at its next standby, so a page in the background or reloading must not be the one to answer); otherwise LG's screensaver
+starts as before. What it answers depends on what is on the screen:
+
+- **Home:** no, and the photos show.
+- **An app** (a paused film, a menu you left open): the app stays where it is. Home never comes over it, because LG ends an app's
+  video when it leaves the screen, and your place in it with it. LG asks every three minutes while no key is pressed; the first
+  answers are no, and after about twelve minutes the answer is yes, so LG's own screensaver protects the screen and the app is still
+  there under it. The photos do not show over an app.
+- **An app that plays music** (sound without a picture, Spotify say): no, for as long as it plays.
+- **An HDMI input:** yes, LG decides, as before. A game console or a set-top box is in use even when the remote is not (LG does not
+  count a game controller).
+
+Whether a TV asks at all depends on the firmware: if LG's screensaver still appears on Home, set **Starts after** shorter than LG's.
 The service answers on its own connection to LG's bus (LG's `palmbus` module, the one LG's JavaScript services use): LG takes an
 answer only from the connection that asked to be told, so an answer sent any other way is refused even though LG replies "ok". On a
 TV without that module, and on webOS 23 and 24 (where this has not been tried: a wrong answer is the same fault), nothing is
