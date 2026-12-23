@@ -5,7 +5,11 @@
 //                         entities() -> [{id, name}] for the phone page }
 const fetch = require('./fetch');
 const answers = require('./answers');
+const web = require('./web');
 // what OK on a card may switch: things that are on or off, and scenes and scripts that run. Not locks, alarms or covers.
+// our own sentences about a failed call, told as they are; anything else (an address, a socket error) stays in the log
+const OWN_ERRORS = ['Home Assistant refused the access token', 'Home Assistant did not answer with JSON'];
+const failed = (e, what) => ({ error: web.fail(e, 'cards: ' + what, 'Home Assistant could not be reached', OWN_ERRORS) });
 const TOGGLE = ['light', 'switch', 'fan', 'input_boolean', 'automation'],
   RUN = ['scene', 'script'],
   ID = /^[a-z_]+\.[\w]{1,120}$/;
@@ -71,7 +75,7 @@ function create(opts) {
         ),
       };
     } catch (e) {
-      return { error: String(e.message || e) };
+      return failed(e, 'ha states');
     }
   }
   async function toggle(id) {
@@ -85,7 +89,7 @@ function create(opts) {
       all = null; // the next states show the change
       return { ok: true };
     } catch (e) {
-      return { error: String(e.message || e) };
+      return failed(e, 'ha switch');
     }
   }
   async function camera(id) {

@@ -42,7 +42,7 @@ function load(name, make) {
     if (f) loaded.push(f);
     return f;
   } catch (e) {
-    failed[name] = String(e.message || e);
+    failed[name] = 'did not start (the service log says why)';
     console.error(name + ' module failed: ' + ((e && e.stack) || e));
     return null;
   }

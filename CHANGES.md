@@ -2599,3 +2599,16 @@ commit_ref: "feature/standby-volume-updates (the commit that adds this entry)"
 author: "Lance Sandino (with Claude Code)"
 timestamp: "2026-12-23T04:36:00Z"
 ```
+
+```yaml
+id: CU-20261222-1
+type: fix
+title: "Fixed sentences for the remaining failed calls"
+description: "The four flows CodeQL alert js/stack-trace-exposure still traced to web.json, and the server's catch-all, told a client the error's own message: the Home Assistant cards (states and switching), a part that failed to start (/api/service), the photo feed's unexpected errors and a handler that threw (500). Each now answers with a fixed sentence or one of the service's own; the detail goes to the service log. The API answers only on 127.0.0.1 to the TV's own apps and programs, so the impact was low."
+impact: low
+affected_modules: ["helper/hacards.js", "helper/helper.js", "helper/photofeed.js", "helper/server.js"]
+related_tests: ["tools/test/server.test.js", "tools/test/cards.test.js", "tools/test/photofeed.test.js"]
+commit_ref: "feature/security-2026-12-22 (the commit that adds this entry)"
+author: "Lance Sandino"
+timestamp: "2026-12-23T03:43:30Z"
+```

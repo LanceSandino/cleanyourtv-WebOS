@@ -41,11 +41,16 @@ run(async () => {
   // the stand-in feed: GET /api/feed/photos (ETag) and GET /api/feed/photos/<id>?w=
   const seen = { lists: 0, notModified: 0, photos: [], widths: [], auth: [] };
   let ids = ['p1', 'p2', 'p3'],
-    down = false;
+    down = false,
+    broken = false;
   const etag = () => '"' + ids.join(',') + '"';
   const srv = https.createServer({ key: k.key, cert: k.cert }, (q, r) => {
     seen.auth.push(q.headers.authorization || '');
     if (down) return q.socket.destroy();
+    if (broken) {
+      r.writeHead(200, { 'content-type': 'application/json' });
+      return r.end('<html>internal/path');
+    }
     if (q.headers.authorization !== 'Bearer ' + TOKEN) {
       r.writeHead(401);
       return r.end();
@@ -118,6 +123,18 @@ run(async () => {
   ok(/certificate/.test(wrongCa.error || '') && !config.get().photoFeed, 'a server whose certificate the code does not name is refused');
   const wrongToken = await f.setup(code({ u: url, t: 'not-the-token-0123456789', ca: k.ca }));
   ok(/token/.test(wrongToken.error || '') && !config.get().photoFeed, 'a token the server refuses is not saved');
+
+  broken = true;
+  const hlog = [],
+    realLog = console.log;
+  console.log = m => hlog.push(String(m));
+  const notJson = await f.setup(code({ u: url, t: TOKEN, ca: k.ca }));
+  console.log = realLog;
+  broken = false;
+  ok(
+    notJson.error === 'The photo feed could not be read.' && hlog.some(l => /photofeed: /.test(l)),
+    'an unexpected failure is told as a fixed sentence, the detail is logged: ' + JSON.stringify(notJson)
+  );
 
   const st = await f.setup(code({ u: url, t: TOKEN, ca: k.ca }));
   ok(st.configured && st.photos === 3 && st.pinned && st.tokenHint === '…' + TOKEN.slice(-4), 'set up: three photos, certificate pinned');

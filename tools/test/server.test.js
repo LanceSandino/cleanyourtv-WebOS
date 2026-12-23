@@ -33,6 +33,33 @@ run(async () => {
   ok((await get({ Host: '192.168.1.20:' + port })).code === 403, 'the API answers only under the loopback address');
   s.close();
 
+  // a handler that throws: the client gets a fixed sentence, the detail (a path, an address) only reaches the service log
+  const broken = {
+    name: 'y',
+    paths: ['/api/secret'],
+    handle: () => {
+      throw new Error('ENOENT: /media/developer/cleanyourtv/config.json');
+    },
+  };
+  const t = req('server').create({ features: () => [broken] });
+  await new Promise(r => t.listen(0, '127.0.0.1', r));
+  const logged = [],
+    realError = console.error;
+  console.error = m => logged.push(String(m));
+  const failed = await new Promise(resolve =>
+    http.get({ host: '127.0.0.1', port: t.address().port, path: '/api/secret' }, r => {
+      let b = '';
+      r.on('data', d => (b += d));
+      r.on('end', () => resolve({ code: r.statusCode, body: b }));
+    })
+  );
+  console.error = realError;
+  ok(
+    failed.code === 500 && failed.body === '{"error":"the request failed"}' && logged.some(l => /ENOENT/.test(l)),
+    'a failed request is told as a fixed sentence: ' + failed.body
+  );
+  t.close();
+
   // with the API token required (apitoken.js): a page must send it, programs on the TV need none, a preflight is answered
   const guard = { allow: q => q.headers['x-cytv-token'] === 'T0K' };
   const g = req('server').create({ features: () => [feature], guard });

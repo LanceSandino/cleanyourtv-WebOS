@@ -74,6 +74,8 @@ function parseCode(code) {
   }
   return { url: u.protocol + '//' + u.host, token: j.t, ca };
 }
+// our own sentences, told as they are; any other message stays in the log
+const OWN_ERRORS = ['the photo feed sent something that is not a JPEG', 'the address must not point at the TV itself'];
 // a TLS or connection error in words a person can act on
 function plain(e) {
   const m = String((e && e.message) || e);
@@ -82,7 +84,8 @@ function plain(e) {
   if (/certificate|self.signed|altnames|issuer|CERT_|SSL|TLS/i.test(m))
     return "The photo feed's certificate does not match the setup code.";
   if (/ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|EAI_AGAIN|timed out/i.test(m)) return 'The photo feed did not answer.';
-  return m;
+  if (e && e.status) return 'The photo feed answered with an error.';
+  return web.fail(e, 'photofeed', 'The photo feed could not be read.', OWN_ERRORS);
 }
 // Fisher-Yates with an unbiased random index
 function shuffled(ids) {
