@@ -26,10 +26,7 @@
 | `inputkey.js`, `inputhook.js`, `picker.js` | The Input key: the hook in LG's input processes, the key binds, the Inputs picker. |
 | `manager.js`, `updates.js`, `debloat.js` | The manager's API, updates from GitHub releases with rollback, switching the debloat. |
 | `live.js`, `notify.js`, `notifyapi.js` | One feature each. |
-| `sonos.js` | Sonos volume on screen: the SSDP search, the subscription to the speaker's volume events (its own event port while on) and the volume bar through `notify.js` (launched once, then the open page's long poll `/api/sonos/wait` takes each change). Read only: `GetVolume` and `GetMute` are the only actions it can send. |
-| `hdmivolume.js` | The soundbar's own volume reports over HDMI-CEC for `sonos.js`: runs `native/cec/cytv-cec` (listen only, monitor mode) while the Sonos option is on and passes on each report. |
-| `lgconfig.js` | The service's overrides of LG's settings: one JSON file per namespace in the country folders of configd's RAM layer `/var/run/tvconfig/rmm`, a record in `/tmp` so only its own files are ever replaced or removed, then `reconfigure`. Used by `lgvolume.js`. |
-| `lgvolume.js` | Hides LG's own volume bar while the Sonos volume shows: `volumeOSD` false through `lgconfig.js`. Only where `tvprofile.js` says `lgVolumeBar: 'configd'` (webOS 25). |
+| `lgconfig.js` | The service's overrides of LG's settings: one JSON file per namespace in the country folders of configd's RAM layer `/var/run/tvconfig/rmm`, a record in `/tmp` so only its own files are ever replaced or removed, then `reconfigure`. Used by the Sonos add-on's `lgvolume.js`. |
 | `lgpreload.js` | The debloat group "Stop LG pre-loading apps": the preload manager's own `setPreloadPolicy` (`isEnabled` false) for every app it would pre-load but Home and the Homebrew Channel's, only for apps already allowed (the call marks an app allowed in LG's saved list); held in its memory, done again a few seconds after the service starts, on every change of the debloat (`debloat.onChange`) and every two minutes; switched back for exactly those apps. Only where `tvprofile.js` says `lgPreload: 'api'`. |
 | `wallpapers.js` | Wallpapers: the photo library (uploads and Immich, apart on disk, with an index), the phone page on port 8791 and the Immich sync. |
 | `cards.js`, `weather.js` | Cards: the shape check of the cards the launcher saves, the phone page on port 8792 where their options are typed, and the weather card's Open-Meteo requests (kept 30 minutes). |
@@ -38,6 +35,10 @@
 | `metrics.js` | TV health (`/api/metrics`, `/processes`): per-core CPU from `/proc/stat` deltas, temperature and clock (where they are: `tvprofile.js` `sensors`), memory, swap, free space, eMMC wear, Wi-Fi, uptime, the service's own use. Read in the service, only when asked, one reading per 2 s shared by every viewer; never the load average; no timer and no history. |
 | `exposure.js` | The open ports (`/proc/net/*` and the owners from `/proc/<pid>/fd`), how each is guarded (its table `PORTS`), our parts, boot scripts, watchdog and LG's programs the debloat stops; LG's systemd services on request. |
 | `statusdata.js`, `statuspage.js` | The phone remote's read-only TV tab: what a paired phone may read (a whitelist, nothing secret) and the tab's markup and script. |
+| `addons.js` | Add-ons: the folders in `addons-bundled/` (the package) and `addons/` (installed from the catalog, each file checked against its SHA-256 at the install and at every start), a small ctx per add-on, `/api/addons`, and the old API paths of bundled ones (`routes`, through the server's `match`); the last part loaded. See [Add-ons](addons.md). |
+| `addons-bundled/sonos/` | The bundled add-on `sonos`. `service.js`: Sonos volume on screen: the SSDP search, the subscription to the speaker's volume events (its own event port while on) and the volume bar through `notify.js` (launched once, then the open page's long poll `/api/sonos/wait` takes each change). Read only: `GetVolume` and `GetMute` are the only actions it can send. `hdmivolume.js`: the soundbar's own volume reports over HDMI-CEC (runs `native/cec/cytv-cec`, listen only, while the option is on). `lgvolume.js`: hides LG's own volume bar meanwhile, `volumeOSD` false through `lgconfig.js`, only where `tvprofile.js` says `lgVolumeBar: 'configd'` (webOS 25); when the add-on is off at a start, its `tidy` gives the bar back. |
+| `addons-bundled/photofeed/` | The bundled add-on `photofeed`: the screensaver's photo feed (`/api/photofeed/`, its cache in `photofeed/`). Wallpapers lists and serves its photos while it runs. |
+| `imagetype.js` | What a picture file is, from its first bytes (Wallpapers and the photo feed). |
 | `selfupdate.js`, `sharelog.js` | Programs the manager runs when the service is not running. |
 
 ## The pages
@@ -125,9 +126,8 @@ Nothing is written under `/usr`: the mount disappears at reboot. `DISABLE` in `/
 ## Supported webOS versions
 
 This fork supports **webOS 22 (SDK 7) and newer** ([DECISIONS.md](https://github.com/LanceSandino/cleanyourtv-WebOS/blob/main/DECISIONS.md),
-D-20261101-1, which replaced the webOS 25 floor of D-20261029-3 for a second TV, a webOS 22 set that would lose root with a
-firmware update). webOS 22 ships Node.js 12.21 and Chromium 87, webOS 23 Node.js 12 and Chromium 94, webOS 24 Node.js 16 and
-Chromium 108, webOS 25 Node.js 16.20 and Chromium 120, webOS 26 Node.js 20 and Chromium 132. The floor is `FLOOR` in
+D-20261101-1, which replaced the webOS 25 floor of D-20261029-3). webOS 22 ships Node.js 12.21 and Chromium 87, webOS 23 Node.js 12 and Chromium 94, webOS 24
+Node.js 16 and Chromium 108, webOS 25 Node.js 16.20 and Chromium 120, webOS 26 Node.js 20 and Chromium 132. The floor is `FLOOR` in
 `helper/tvprofile.js` (the `supported` and `floor` decisions); `scripts/bootstrap.sh` checks the TV's Node.js and webOS version before
 it changes anything, and `install.sh` checks the same numbers before it downloads the package. An update that reaches an older TV is
 refused the same way and noted in `last-error.txt`, so the service keeps running its version.

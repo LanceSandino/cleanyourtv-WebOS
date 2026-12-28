@@ -1,198 +1,141 @@
-// Continue watching (watch.js): ShowsApp on the TV (a stand-in here) gives one card per show, the latest it watched (its
-// /api/next: the episode it is in the middle of, else the next one), or, from an older ShowsApp, what is playing and the episode
-// each show is in the middle of; never its channel's lineup, never app shortcuts. Episode titles that are file names are cleaned;
-// pictures only from TMDB, by an id, never by address.
-const http = require('http');
-const { ok, call, req, run, memoryConfig } = require('./lib');
+// Continue watching (watch.js): the cards of the add-ons that have some (stand-ins here), checked before Home gets them, with their
+// pictures by an id, never by address; one that is slow, fails or is switched off leaves the others. Then LG's rows of the other apps.
+const { ok, call, req, run, memoryConfig, addonsFor, serve } = require('./lib');
 
 run(async () => {
-  let up = true,
-    hasContinue = true;
-  const brief = {
-    state: {
-      now_playing: {
-        show: 'Show A',
-        season: 2,
-        episode: 5,
-        title: 'Show A S02E05 - Five',
-        poster: 'https://image.tmdb.org/t/p/original/a.jpg',
-        position_seconds: 600,
-        length_seconds: 2400,
+  // ---- the add-ons' cards ----
+  const APP = 'com.example.shows',
+    jpg = Buffer.from('ffd8ffe000104a464946', 'hex');
+  let picAsked = 0;
+  const pics = await serve((q, r) => {
+    picAsked++;
+    r.writeHead(200, { 'content-type': 'image/jpeg' });
+    r.end(jpg);
+  });
+  const port = +pics.url.split(':')[2];
+  const card = (n, more) =>
+    Object.assign(
+      { key: 'c' + n, group: 'shows:' + n, title: 'Show ' + n, sub: 'S1 E' + n, img: '', launch: { id: APP, params: { n } } },
+      more
+    );
+  let cards = [
+    card(1, { progress: 0.25, img: pics.url + '/1.jpg', whole: true, secret: 'not for the page' }),
+    card(2, { next: true, progress: null, img: 'https://images.example/2.jpg' }),
+    card(3, { progress: 7, img: 'http://192.0.2.9/3.jpg' }),
+    card(4, { launch: { id: 'com.webos.app.browser', params: { target: 'https://evil.example' } } }),
+    card(5, { title: '' }),
+    card(6, { group: 'app:' }),
+    card(7, { img: 'http://127.0.0.1:' + (port + 1) + '/7.jpg', launch: { id: APP } }),
+    null,
+    'nope',
+  ];
+  let asked = 0,
+    broken = '';
+  const shows = {
+    id: 'shows',
+    title: 'My Shows',
+    apps: [APP],
+    tint: '10,20,30',
+    local: [port],
+    watch: {
+      items: async () => {
+        asked++;
+        if (broken === 'throws') throw new Error('down');
+        if (broken === 'silent') return new Promise(() => {});
+        return cards;
       },
-      shows: [
-        { show: 'Show A', in_progress: [{ season: 2, episode: 5, percent: 25 }] },
-        {
-          show: 'Show C',
-          in_progress: [
-            { season: 1, episode: 2, percent: 10 },
-            { season: 1, episode: 3, percent: 40 },
-          ],
-        },
-        { show: 'Show D', in_progress: [] },
-      ],
-      // the channel's lineup: never cards (it listed many episodes of one show)
-      plan: [
-        { show: 'Show A', season: 2, episode: 6, title: 'Six' },
-        { show: 'Show A', season: 2, episode: 7, title: 'Seven' },
-        { show: 'Show C', season: 1, episode: 4, title: 'Four' },
-      ],
     },
   };
-  const back = 'https://image.tmdb.org/t/p/original/back.jpg';
-  const cont = {
-    continue: [
-      {
-        show: 'Show A',
-        kind: 'series',
-        backdrop: back,
-        resume: { season: 2, episode: 5, title: 'Show A S02E05 - Five', percent: 25 },
-        next: null,
-      },
-      {
-        show: 'Show C',
-        kind: 'series',
-        poster: 'https://image.tmdb.org/t/p/w500/c.jpg',
-        resume: null,
-        next: { season: 1, episode: 4, title: 'Four', aired: true },
-      },
-      { show: 'Show D', kind: 'series', resume: null, next: null, caught_up: true },
-      { show: 'Show E', kind: 'series', resume: null, next: { season: 3, episode: 1, title: 'Soon', aired: false } },
-      { show: 'A Film', kind: 'movie', tmdb_id: 'tmdb:42', poster: 'http://evil.example/x.jpg', resume: { percent: 50 }, next: null },
-    ],
+  const other = {
+    id: 'other',
+    title: 'Other',
+    apps: ['com.example.other'],
+    watch: { items: () => [{ key: 'other-x', group: 'other:x', title: 'X', launch: { id: 'com.example.other', params: {} } }] },
   };
-  let tmAsked = 0;
-  const tm = http.createServer((q, r) => {
-    tmAsked++;
-    if (!up) return q.socket.destroy();
-    const send = o => (r.writeHead(200, { 'content-type': 'application/json' }), r.end(JSON.stringify(o)));
-    if (q.headers.origin) return r.writeHead(403), r.end();
-    if (q.url === '/api/next' && hasContinue) return send(cont);
-    if (q.url === '/api/now') return send(brief);
-    if (q.url === '/api/shows') return send({ shows: [{ show: 'Show A', backdrop: back }] });
-    r.writeHead(404);
-    r.end();
-  });
-  await new Promise(res => tm.listen(0, '127.0.0.1', res));
-  process.env.CYTV_SHOWSAPP = 'http://127.0.0.1:' + tm.address().port;
-  const W = req('watch');
   const config = memoryConfig({});
-  const make = () => W.create({ config, luna: async () => ({ returnValue: true }), feature: () => null });
-  const w = make();
-  const items = (await call(w, '/api/watch/rows')).j.items;
-  const keys = items.map(i => i.key);
+  const quiet = async () => ({ returnValue: true });
+  const W = req('watch');
+  const make = list => {
+    const features = {},
+      ctx = { config, luna: quiet, feature: n => features[n] || null, sourceMs: 300 };
+    features.addons = addonsFor(ctx, [], list);
+    return W.create(ctx);
+  };
+  const w = make([shows, other]);
+  const all = (await call(w, '/api/watch/rows')).j,
+    items = all.items,
+    by = t => items.filter(i => i.title === t)[0] || {};
   ok(
-    keys.join() === 'tm-Show A-2-5,tm-film-tmdb:42,tm-Show C-1-4',
-    'one card per show, from /api/next; a show caught up, or whose next has not aired, is left out; never the lineup (' +
-      keys.join() +
+    items.map(i => i.key).join() === 'shows-c1,shows-c3,shows-c7,other-x,shows-c2',
+    'what is started first, then what plays next; a card without a title or a group, or that opens another app, is left out (' +
+      items.map(i => i.key).join() +
       ')'
   );
-  const now = items[0],
-    c = items.filter(i => i.title === 'Show C')[0],
-    film = items.filter(i => i.title === 'A Film')[0];
   ok(
-    now.progress === 0.25 && now.sub === 'S2 E5 · Five' && now.launch.params.play.resume === true && !now.next,
-    'the episode it is in the middle of: how far it got, its title without the file name; the one playing now resumes'
+    JSON.stringify(all.sources) ===
+      '[{"name":"shows","title":"My Shows","apps":["com.example.shows"],"tint":"10,20,30","account":false},' +
+        '{"name":"other","title":"Other","apps":["com.example.other"],"tint":"","account":false}]',
+    'Home gets the names, apps and colours of the sources: ' + JSON.stringify(all.sources)
   );
   ok(
-    c.next && c.progress === null && JSON.stringify(c.launch.params) === '{"play":{"show":"Show C","season":1,"episode":4}}',
-    'a show with nothing started: its next episode, marked next, opens in ShowsApp there'
+    by('Show 1').source === 'shows' &&
+      by('Show 1').whole === true &&
+      by('Show 1').secret === undefined &&
+      by('Show 3').progress === 1 &&
+      by('Show 2').next === true &&
+      by('Show 2').progress === null &&
+      JSON.stringify(by('Show 7').launch) === '{"id":"com.example.shows","params":{}}',
+    'a card has only the fields Home knows, the progress at most all of it'
   );
   ok(
-    film.progress === 0.5 && JSON.stringify(film.launch.params) === '{"play":{"film":"A Film","tmdb_id":"tmdb:42"}}' && film.img === '',
-    'a film: how far it got, opened by its title and TMDB id; a picture from another site is not used'
+    /^\/api\/watch\/img\/[0-9a-f]{16}$/.test(by('Show 1').img) &&
+      /^\/api\/watch\/img\//.test(by('Show 2').img) &&
+      by('Show 3').img === '' &&
+      by('Show 7').img === '' &&
+      JSON.stringify(all).indexOf('127.0.0.1') < 0 &&
+      JSON.stringify(all).indexOf('images.example') < 0,
+    "pictures by an id, no address reaches the page; an installed add-on's come over HTTPS or from the program its manifest lists, nowhere else"
   );
-  ok(
-    /^\/api\/watch\/img\/[0-9a-f]{16}$/.test(now.img) && JSON.stringify(items).indexOf('tmdb.org') < 0,
-    "a show's picture is its backdrop, named by an id; no address reaches the page"
-  );
-  ok(
-    items.every(i => i.source === 'showsapp' && !i.app),
-    'no app shortcuts: the apps are on Home already'
-  );
+  const img = await call(w, by('Show 1').img);
+  ok(img.code === 200 && picAsked === 1, 'the picture is fetched by the service when it is shown');
   ok((await call(w, '/api/watch/img/0000000000000000')).code === 404, 'an unknown picture id is not fetched');
-  // an older ShowsApp without /api/next: what is playing, then the episode each other show is in the middle of; no lineup
-  hasContinue = false;
-  const old = (await call(make(), '/api/watch/rows')).j.items.map(i => i.key);
-  ok(
-    old.join() === 'tm-Show A-2-5,tm-Show C-1-3',
-    'an older ShowsApp: what is playing and the latest started episode per show (' + old.join() + ')'
-  );
-  hasContinue = true;
-  // switched off (Customize > Continue watching > ShowsApp): ShowsApp is not read
+  asked = 0;
+  await call(w, '/api/watch/rows');
+  ok(asked === 0, 'read again within 20 s: from memory');
+  w.changed();
+  await call(w, '/api/watch/rows');
+  ok(asked === 1, 'an add-on with news is read again at the next look');
+  // switched off (Customize > Continue watching): not asked, still listed so that it can be switched on again
   config.update('test', cf => {
-    cf.watch = { on: true, tm: false };
+    cf.watch = { on: true, off: ['shows'] };
   });
+  asked = 0;
+  const without = (await call(make([shows, other]), '/api/watch/rows')).j;
   ok(
-    (await call(make(), '/api/watch/rows')).j.items.every(i => i.source !== 'showsapp'),
-    'ShowsApp switched off: no cards from it'
+    asked === 0 && without.items.map(i => i.key).join() === 'other-x' && without.sources.map(s => s.name).join() === 'shows,other',
+    'an add-on switched off is not asked, and stays in the list of sources'
   );
   config.update('test', cf => {
     cf.watch = { on: true };
   });
-  up = false;
-  ok((await call(make(), '/api/watch/rows')).j.items.length === 0, 'without ShowsApp (and nothing linked) the row is empty');
-
-  // a TV without ShowsApp: after one unanswered question it is left alone (30 s, then twice as long each time, at most 10 minutes),
-  // not asked twice on every read of Home's rows; one that starts later is still found, and switching it on asks at once
-  const realNow = Date.now;
-  let clock = realNow();
-  Date.now = () => clock;
-  try {
-    const w2 = make(),
-      rowsAt = async s => {
-        clock += s * 1000;
-        return (await call(w2, '/api/watch/rows')).j.items;
-      };
-    tmAsked = 0;
-    await rowsAt(0);
-    const first = tmAsked;
-    await rowsAt(21); // past the 20 s cache, within the 30 s wait
-    const resting = tmAsked;
-    await rowsAt(21); // 42 s after (and past the cache again): asked again, then left alone for 60 s
-    const again = tmAsked;
-    // two hours of Home open: a read every minute, as the launcher does
-    for (let i = 0; i < 120; i++) await rowsAt(60);
-    const twoHours = tmAsked - again;
-    tmAsked = 0;
-    for (let i = 0; i < 60; i++) await rowsAt(60);
-    const lastHour = tmAsked;
-    ok(
-      first === 1 && resting === 1 && again === 2 && twoHours <= 16 && lastHour <= 6 && lastHour >= 5,
-      'without ShowsApp: one question (not /api/now too), then none until its wait is over, at most every 10 minutes (' +
-        [first, resting, again, twoHours, lastHour].join(',') +
-        ' instead of two per read)'
-    );
-    // ShowsApp started later: still found, within 10 minutes
-    up = true;
-    let found = false;
-    for (let i = 0; i < 11 && !found; i++) found = (await rowsAt(60)).some(x => x.source === 'showsapp');
-    ok(found, 'a ShowsApp that starts later is found again within 10 minutes');
-    // gone again, then switched off and on (Customize > Continue watching > ShowsApp): asked at once
-    up = false;
-    await rowsAt(60);
-    up = true;
-    config.update('test', cf => {
-      cf.watch = { on: true, tm: false };
-    });
-    tmAsked = 0;
-    await rowsAt(21);
-    const whileOff = tmAsked;
-    config.update('test', cf => {
-      cf.watch = { on: true };
-    });
-    const back = await rowsAt(21);
-    ok(
-      whileOff === 0 && tmAsked > 0 && back.some(x => x.source === 'showsapp'),
-      'switched off it is not asked; switched on again it is asked at once, not after its wait'
-    );
-  } finally {
-    Date.now = realNow;
-  }
-  up = false;
+  broken = 'throws';
+  ok(
+    (await call(make([shows, other]), '/api/watch/rows')).j.items.map(i => i.key).join() === 'other-x',
+    'one that fails leaves the others'
+  );
+  broken = 'silent';
+  const t0 = Date.now(),
+    late = (await call(make([shows, other]), '/api/watch/rows')).j.items;
+  ok(late.length === 1 && Date.now() - t0 < 3000, 'one that never answers leaves the others');
+  broken = '';
+  cards = new Array(50).fill(0).map((_, i) => card(i));
+  ok((await call(make([shows]), '/api/watch/rows')).j.items.length === 20, 'at most 20 cards of one add-on');
+  ok((await call(make([]), '/api/watch/rows')).j.items.length === 0, 'without add-ons (and nothing linked) there are no cards');
+  pics.server.close();
 
   // LG's rows of the other apps (lgrows.js): read from LG's content miner as that service, without the row's title entry or anything
   // promoted, opened the way LG's Home does (contentTarget), pictures by id: the app's own over HTTPS, else LG's copy
-  let asked = null;
+  let query = null;
   const content = (id, title, extra) =>
     Object.assign(
       {
@@ -209,7 +152,7 @@ run(async () => {
     );
   const minerLuna = async (uri, payload, opts) => {
     if (/db\/find$/.test(uri) && opts && opts.as === 'com.webos.service.contentminer') {
-      asked = payload;
+      query = payload;
       return {
         returnValue: true,
         results: [
@@ -239,8 +182,8 @@ run(async () => {
   const lgw = W.create({ config, luna: minerLuna, feature: () => null });
   const lgItems = (await call(lgw, '/api/watch/rows')).j.items.filter(i => i.source === 'lg');
   ok(
-    asked &&
-      asked.query.from === 'com.webos.service.contentminer.contents:1' &&
+    query &&
+      query.query.from === 'com.webos.service.contentminer.contents:1' &&
       lgItems.map(i => i.title).join() === 'First video,No HTTPS picture,Nothing to show,A Film',
     "LG's rows are read as its content miner, without the title entry, promoted items or ads (" + lgItems.map(i => i.title).join() + ')'
   );
@@ -455,5 +398,4 @@ run(async () => {
   config.update('test', c => {
     c.watch = { on: true };
   });
-  tm.close();
 });

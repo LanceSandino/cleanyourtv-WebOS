@@ -1,5 +1,5 @@
 /* Screensaver (saver.js): over everything, two photo layers cross-faded with opacity only, a dim layer (darker at night), the time
-   and the date. The photo is fitted whole on black: PhotoFrame photos are often portrait. Or, with Style: Frame, in a mat and a frame. */
+   and the date. The photo is fitted whole on black: photos from a picture frame are often portrait. Or, with Style: Frame, in a mat and a frame. */
 #sv {
   position: fixed;
   left: 0;

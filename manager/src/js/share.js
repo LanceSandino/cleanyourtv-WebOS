@@ -77,6 +77,11 @@ function closeShare() {
     pop();
     return;
   }
+  if (shareMode === 'source') {
+    api('/api/sources/pair', { stop: true }).catch(function () {});
+    pop();
+    return;
+  }
   if (shareMode === 'cards') {
     api('/api/cards/pair', { stop: true }).catch(function () {});
     pop();

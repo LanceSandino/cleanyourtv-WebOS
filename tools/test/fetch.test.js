@@ -100,6 +100,25 @@ run(async () => {
   ok(!L('192.168.1.20') && !L('10.0.0.5') && !L('8.8.8.8') && !L('2001:db8::1'), 'other addresses (the LAN, the internet) do not');
   const looked = await new Promise(r => fetch.refusingLookup('localhost', {}, x => r(x)));
   ok(looked && looked.code === 'local', 'a name that resolves to the TV itself is refused after the lookup');
+  // the TV's own addresses on the network, as its interfaces have them at the time of the request
+  const os = require('os'),
+    dns = require('dns'),
+    interfaces = os.networkInterfaces,
+    lookup = dns.lookup;
+  os.networkInterfaces = () => ({ eth0: [{ address: '192.168.1.50' }, { address: '2001:db8::50' }] });
+  ok(
+    L('192.168.1.50') && L('::ffff:192.168.1.50') && L('[::ffff:c0a8:132]') && L('2001:DB8:0:0:0:0:0:50') && !L('192.168.1.60'),
+    "the TV's own network addresses count as the TV itself, in every spelling; the rest of the home network does not"
+  );
+  for (const host of ['192.168.1.50', '[::ffff:192.168.1.50]', '[2001:db8::50]']) {
+    e = await err(fetch.read('http://' + host + ':9/', { refuseLocal: true, totalMs: 1000 }));
+    ok(e && e.code === 'local', 'refuseLocal refuses ' + host);
+  }
+  dns.lookup = (h, o, cb) => cb(null, '192.168.1.50', 4);
+  const named = await new Promise(r => fetch.refusingLookup('tv.example.com', {}, x => r(x)));
+  ok(named && named.code === 'local', 'a name that points at its network address is refused at the lookup');
+  dns.lookup = lookup;
+  os.networkInterfaces = interfaces;
   r = await fetch.read(u + '/echo', { body: { a: 1 } });
   const echo = JSON.parse(r.body.toString());
   ok(echo.method === 'POST' && echo.type === 'application/json' && echo.body === '{"a":1}', 'a body is POSTed as JSON');

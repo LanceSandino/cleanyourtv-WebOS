@@ -1,6 +1,6 @@
 // What is open on the TV and what runs (TV health > Open ports and services; a paired phone's TV tab): the ports that listen, which
 // program holds each, whether it is reachable from the network or only from the TV itself, and how it is guarded, from a table of
-// the ports we know (PORTS, not guessed: anything not in it is "unknown"); our own parts, boot scripts and watchdog, ShowsApp, and
+// the ports we know (PORTS, not guessed: anything not in it is "unknown"); our own parts, boot scripts and watchdog, the programs of add-ons, and
 // LG's daemons that the debloat stops. Read in this process only when asked, cached 30 s: /proc/net/tcp, tcp6, udp and udp6, then one
 // sweep of /proc/<pid>/fd to find the process that holds each socket (it stops once every socket has its owner). LG's full list of
 // running systemd services is a separate request (systemctl through exec.js, cached a minute). Nothing here names an address, a MAC,
@@ -85,14 +85,6 @@ const PORTS = [
   },
   {
     proto: 'tcp',
-    port: 9000,
-    what: 'ShowsApp (a separate program)',
-    how: 'its own access rules, not CleanYourTV’s',
-    tone: 'a',
-    local: 'loopback only',
-  },
-  {
-    proto: 'tcp',
     port: 8791,
     what: 'Wallpapers phone page (while it is open)',
     how: 'a 6-digit code shown on the TV; closes after 15 minutes',
@@ -102,6 +94,13 @@ const PORTS = [
     proto: 'tcp',
     port: 8792,
     what: 'Cards phone page (while it is open)',
+    how: 'a 6-digit code shown on the TV; closes after 10 minutes',
+    tone: 'g',
+  },
+  {
+    proto: 'tcp',
+    port: 8793,
+    what: 'Add a source phone page (while it is open)',
     how: 'a 6-digit code shown on the TV; closes after 10 minutes',
     tone: 'g',
   },
@@ -221,7 +220,7 @@ function rootPassword(shadow) {
   return h === '' ? 'empty' : /^[!*]/.test(h) ? 'locked' : 'set';
 }
 // dropbear's flags (-s: no password logins, -g: none for root) or OpenSSH's PasswordAuthentication; with root's password locked, no
-// password can log in whatever the flags say (a TV: dropbear -R from the Homebrew Channel, root locked, keys only)
+// password can log in whatever the flags say (a TV with root locked takes keys only)
 function sshGuard(program, cmdline, sshdConfig, rootPw) {
   if (rootPw === 'empty') return { how: 'root has an empty password: anyone on the network can log in', tone: 'r' };
   if (/^sshd/.test(program)) {
@@ -261,7 +260,16 @@ function classify(s, info) {
           how: 'answers only the chosen speaker’s address, on a random path, while the option is on',
           tone: 'g',
         }
-      : null);
+      : null) ||
+    // a program on the TV an installed add-on belongs to (its manifest lists the port)
+    (info.programs || [])
+      .filter(p => s.proto === 'tcp' && p.ports.indexOf(s.port) >= 0)
+      .map(p => ({
+        what: p.title + ' (a separate program)',
+        how: 'its own access rules, not CleanYourTV’s',
+        tone: 'a',
+        local: 'loopback only',
+      }))[0];
   const out = { proto: s.proto, port: s.port, bind: s.bind === 'loopback' ? 'loopback' : 'LAN', program: s.program || '?' };
   if (!e) {
     if (s.bind === 'loopback')
@@ -403,6 +411,11 @@ function create(ctx) {
       () => null
     );
   }
+  // the programs of the running add-ons (addons.js programs)
+  const programs = () => {
+    const a = ctx.feature && ctx.feature('addons');
+    return a && a.programs ? a.programs() : [];
+  };
   async function services(procs) {
     const parts = ctx.parts ? ctx.parts() : { running: [], failed: [] };
     let boot = [];
@@ -413,7 +426,6 @@ function create(ctx) {
       for (const p of procs.values()) if (re.test(p.comm) || re.test(p.cmdline)) return true;
       return false;
     };
-    const showsapp = boot.some(n => /showsapp/i.test(n)) || has(/^showsappd$/);
     return {
       parts: { running: parts.running.slice(), failed: parts.failed.slice() },
       boot: {
@@ -421,7 +433,10 @@ function create(ctx) {
         home: !fs.existsSync(P.DISABLE), // the launcher is Home at the next start
         watchdog: has(/cleanyourtv\/watchdog\.sh/),
       },
-      showsapp: showsapp ? { running: has(/^showsappd$/) } : null,
+      // the programs on the TV that add-ons belong to (their manifests name them)
+      programs: programs()
+        .filter(p => p.process)
+        .map(p => ({ title: p.title, running: has(new RegExp('^' + p.process.replace(/[.]/g, '\\.') + '$')) })),
       debloat: await debloatState(),
     };
   }
@@ -441,6 +456,7 @@ function create(ctx) {
       sshdConfig: read(P.SSHD_CONFIG),
       rootPw: rootPassword(read(P.SHADOW)),
       devtoolsClosed: !fs.existsSync(P.D + '/devtools-open'),
+      programs: programs(),
     };
     const rows = socks.map(s => {
       const pid = owners.get(s.inode),

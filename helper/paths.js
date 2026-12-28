@@ -23,6 +23,11 @@ module.exports = {
   LIVE: env.CYTV_LIVE_DIR || D + '/live',
   THEMES: env.CYTV_THEMES || path.join(__dirname, 'themes'),
   VOICE: D + '/voice',
+  // add-ons (addons.js): the ones that ship in the package (beside the helper files on the TV too), the installed ones (one folder each
+  // with an addon.json) and what each of them stores, apart from its code
+  ADDONS_BUNDLED: env.CYTV_ADDONS_BUNDLED || path.join(__dirname, 'addons-bundled'),
+  ADDONS: env.CYTV_ADDONS || D + '/addons',
+  ADDON_DATA: env.CYTV_ADDON_DATA || D + '/addon-data',
   WEATHER: D + '/weather.json', // the weather card's last answers (weather.js)
   HOOK: D + '/inputhook',
   NATIVE: env.CYTV_NATIVE || D + '/native', // the service's own programs for the TV (native/: cytv-cec, the soundbar's volume over HDMI)
@@ -50,7 +55,7 @@ module.exports = {
   HOME_APP: '/usr/palm/applications/com.webos.app.home',
   FULLHOME_APP: '/usr/palm/applications/com.webos.app.fullhome',
   STANDIN: env.CYTV_STANDIN || '/tmp/cleanyourtv-home-standin', // LG's Home program while scripts/home-standin.sh is mounted over it
-  // configd's runtime layer (RAM, LG's highest priority): where lgvolume.js puts its one setting to hide LG's volume bar
+  // configd's runtime layer (RAM, LG's highest priority): where the sonos add-on's lgvolume.js puts its one setting to hide LG's volume bar
   LGVOL_DIR: env.CYTV_LGVOL_DIR || '/var/run/tvconfig/remote',
   // child processes find the system tools first, as in a login shell on the TV
   ENV: Object.assign({}, env, { PATH: '/usr/bin:/usr/sbin:/bin:/sbin:' + (env.PATH || '') }),

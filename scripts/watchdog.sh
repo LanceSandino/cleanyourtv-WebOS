@@ -24,7 +24,7 @@
 #     script still brings Home up and checks it itself.
 # The whole script is one block that ends in exit: the shell has read all of it before it runs, so an update that copies a new
 # watchdog.sh over this file does not confuse the copy that is running (bootstrap.sh stops it, and the boot script starts the new one).
-# The paths can be pointed elsewhere for the tests (tools/test/scripts.test.js); on the TV none of these variables is set.
+# The paths can be pointed elsewhere for the tests (tools/test/scripts-boot.test.js); on the TV none of these variables is set.
 {
   export PATH=/usr/bin:/usr/sbin:/bin:/sbin:$PATH
   L=${CYTV_DIR:-/media/developer/cleanyourtv}

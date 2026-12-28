@@ -22,7 +22,7 @@ function standIn(name, body) {
 }
 
 run(async () => {
-  const H = req('hdmivolume');
+  const H = req('addons-bundled/sonos/hdmivolume');
 
   // ---- the program that ships: its source, its checksum, listen only, 32-bit ARM, static
   const src = fs.readFileSync(path.join(root, 'native', 'cec', 'cytv-cec.c'), 'utf8'),

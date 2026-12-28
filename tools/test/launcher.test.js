@@ -189,8 +189,8 @@ run(async () => {
   // ---- the dock (config.js): a theme with room for more apps than the saved dock fills it with the most used ones ----
   const D = load(
     'config.js',
-    ['dockIds', 'byOrder', 'isHidden'],
-    "var cfg = { dock: ['a', 'b', 'c', 'd'], hidden: ['h'] }, TH = { dockN: 5 }, DEFAULTS = { dock: [] }," +
+    ['dockN', 'dockIds', 'byOrder', 'isHidden'],
+    "var cfg = { dock: ['a', 'b', 'c', 'd'], hidden: ['h'] }, TH = { dockN: 5, dockMax: 5 }, DEFAULTS = { dock: [] }," +
       ' usage = { e: 9, h: 50, f: 3, g: 1 },' +
       " apps = [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }, { id: 'c', title: 'C' }, { id: 'd', title: 'D' }, { id: 'e', title: 'E' }," +
       " { id: 'f', title: 'F' }, { id: 'g', title: 'G' }, { id: 'h', title: 'H' }, { id: 'HDMI_1', title: 'Console', input: 'hdmi' }," +
@@ -200,29 +200,89 @@ run(async () => {
     D.dockIds().join() === 'a,b,c,d,e',
     'four saved dock apps in a five-app dock: the most used other app fills the fifth (not hidden, an input or Live TV)'
   );
-  // ---- Customize > Continue watching (menus.js watchMenu): ShowsApp's switch only where ShowsApp is installed ----
+  // ---- the number of apps in the dock (Customize > Dock > Number of apps): the person's number, not the theme's ----
+  const dockOf = (cfg, th) =>
+    new Function(
+      'var cfg = ' +
+        JSON.stringify(cfg) +
+        ', TH = ' +
+        JSON.stringify(th) +
+        ", saved = 0, DEFAULTS = { dock: [] }, usage = { yt: 99, x: 5 }, apps = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'yt', 'x'].map(function (i) {" +
+        ' return { id: i, title: i }; }); function saveCfg() { saved++; }' +
+        ['dockN', 'dockIds', 'setDock', 'setDockN', 'resizeDock', 'byOrder', 'isHidden'].map(f => source('config.js', f)).join('\n') +
+        '\nreturn { cfg: cfg, dockIds: dockIds, setDockN: setDockN, resizeDock: resizeDock };'
+    )();
+  const eight = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'yt'],
+    room8 = { dockN: 8, dockMax: 8 };
+  let k = dockOf({ dock: eight }, room8);
+  ok(k.dockIds().join() === eight.join(), 'no number chosen: the theme decides (8)');
+  k.setDockN(7);
+  ok(
+    k.dockIds().join() === 'a,b,c,d,e,f,g' && k.cfg.dock.join() === eight.join(),
+    'a chosen number of 7 in a theme of 8: the eighth app (the most used one) stands in the rows below, and the saved dock is kept'
+  );
+  k.setDockN(0);
+  ok(k.dockIds().join() === eight.join() && !('dockN' in k.cfg), 'back to Automatic: the eighth app is in the dock again');
+  k = dockOf({ dock: eight }, room8);
+  k.resizeDock(k.dockIds().filter(i => i !== 'yt'));
+  ok(k.dockIds().join() === 'a,b,c,d,e,f,g', 'an app removed from the dock stays out of it, also when it is the most used one');
+  k.resizeDock(k.dockIds().concat('x'));
+  ok(k.dockIds().join() === 'a,b,c,d,e,f,g,x' && k.cfg.dockN === 8, 'an app added to the dock makes it one larger');
+  ok(dockOf({ dock: eight, dockN: 8 }, { dockN: 4, dockMax: 4 }).dockIds().length === 4, 'never more than fit in the theme');
+  ok(dockOf({ dock: eight, dockN: 'x' }, room8).dockIds().length === 8, 'a number that is none is not used');
+  // the menu says why the numbers stop, and does not tick another number for one the theme cannot fit
+  const countMenu = cfg =>
+    new Function(
+      'var cfg = ' +
+        JSON.stringify(cfg) +
+        ', TH = { dockN: 4, dockMax: 4 }, out; function t(s) { return s; } function setDockN() {}' +
+        ' function openBuilt(title, build) { out = build(); }' +
+        source('menus.js', 'dockCountMenu') +
+        '\ndockCountMenu(); return out;'
+    )();
+  const saved5 = countMenu({ dockN: 5 });
+  ok(
+    !saved5.some(r => r.sub === '✓') &&
+      saved5.some(r => r.note === 'This theme has room for 4') &&
+      saved5.some(r => /^Your number is 5/.test(r.note || '')),
+    'a saved 5 in a theme with room for 4: nothing else is ticked, and the menu says both'
+  );
+  const maxOf = vars => new Function('t', source('theme.js', 'dockMax') + '\nreturn dockMax(t);')(vars);
+  ok(
+    maxOf({
+      dockN: 4,
+      vars: { '--dock-w': '408px', '--dock-gap': '32px', '--dock-l': '96px', '--dock-r': 'auto', '--dock-pad': '0px' },
+    }) === 4 &&
+      maxOf({
+        dockN: 5,
+        vars: { '--dock-w': '200px', '--dock-gap': '20px', '--dock-l': '50%', '--dock-r': 'auto', '--dock-pad': '24px' },
+      }) === 8 &&
+      maxOf({
+        dockN: 8,
+        vars: { '--dock-w': '400px', '--dock-gap': '20px', '--dock-l': '50%', '--dock-r': 'auto', '--dock-pad': '0px' },
+      }) === 8,
+    'how many tiles fit follows the tile size, and is never less than the theme shows'
+  );
+  // ---- Customize > Continue watching (menus.js watchMenu): a switch for each add-on with cards, under its own name ----
   const watchLabels = list =>
     new Function(
-      "var SHOWSAPP_APP = 'com.example.showsapp', stack = [], built = null, t = function (s) { return s; };" +
-        'var apps = ' +
+      'var stack = [], built = null, t = function (s) { return s; };' +
+        'var WATCH = { on: function () { return true; }, sourceOn: function (n) { return n !== "off"; }, lgOn: function () { return false; },' +
+        ' sources: function () { return ' +
         JSON.stringify(list) +
-        ';' +
-        'var WATCH = { on: function () { return true; }, tmOn: function () { return true; }, lgOn: function () { return false; },' +
-        ' removed: function () { return []; }, refresh: function () {} };' +
+        '; }, removed: function () { return []; }, refresh: function () {} };' +
         'function api() { return new Promise(function () {}); }' +
         'function openBuilt(title, build) { built = build; }' +
-        source('config.js', 'hasApp') +
-        '\n' +
         source('menus.js', 'watchMenu') +
-        '\nwatchMenu(); return built().map(function (i) { return i.label || i.head || ""; });'
+        '\nwatchMenu(); return built().map(function (i) { return (i.label || i.head || "") + (i.sub ? "=" + i.sub : ""); });'
     )();
-  const withTm = watchLabels([
-      { id: 'netflix', title: 'Netflix' },
-      { id: 'com.example.showsapp', title: 'ShowsApp' },
+  const two = watchLabels([
+      { name: 'shows', title: 'My Shows' },
+      { name: 'off', title: 'Other' },
     ]),
-    withoutTm = watchLabels([{ id: 'netflix', title: 'Netflix' }]);
+    none = watchLabels([]);
   ok(
-    withTm[1] === 'ShowsApp' && withoutTm.indexOf('ShowsApp') < 0 && withoutTm[1] === 'Rows from LG for other apps',
-    'Continue watching: the ShowsApp switch shows only where ShowsApp is installed (' + withoutTm.slice(0, 3).join(' | ') + ')'
+    two.slice(1, 4).join('|') === 'My Shows=On|Other=Off|Rows from LG for other apps=Off' && none[1] === 'Rows from LG for other apps=Off',
+    'Continue watching: a switch for each add-on with cards, none without (' + two.slice(0, 4).join(' | ') + ')'
   );
 });

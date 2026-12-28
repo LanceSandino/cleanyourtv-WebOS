@@ -14,6 +14,7 @@ local network on request, and an optional notification endpoint and the Sonos vo
 | 8769 | Voice setup page | Ten minutes, at a random 128-bit address, closed after saving |
 | 8791 | Wallpapers page | While the QR screen is open in the manager app: a 6-digit code shown on the TV, at most an hour; see [Wallpapers](wallpapers.md) |
 | One the system picks | Sonos volume events | Only while **Sonos volume on screen** is on: takes `NOTIFY` from the chosen speaker's address on a random path, nothing else; see [Sonos volume on screen](sonos.md) |
+| 8793 | Add a source page | While its QR screen is open in the manager app: a 6-digit code shown on the TV, at most ten minutes; see [Plugins and sources](sources.md) |
 | 8792 | Cards page | The same, for the options of the cards on Home; see [Cards](launcher.md#cards) |
 | 8794 | Phone remote | Only while a phone is paired or pairing is open: the home network only, a key per phone (the TV keeps its SHA-256), requests from other pages refused; also the read-only TV tab (TV health, nothing secret); see [Phone remote](remote.md) |
 
@@ -71,8 +72,9 @@ only is green whatever it is. Nothing in the view names an address, a MAC, a tok
 | 8767/tcp | Network notifications (opt-in) | green | A token; wrong tokens lock an address out for ten minutes; an optional allow list; the notification call only |
 | 8768 to 8790/tcp | Share log page (its own `node sharelog.js`) | green | While it is open: a random address, ten minutes, a masked report |
 | 8769/tcp | Voice and Home Assistant setup page (in the service) | green | While it is open: a random address, ten minutes |
-| 9000/tcp | ShowsApp (a separate program) | amber | Its own access rules, not CleanYourTV's (green when it listens on loopback only) |
+| a plugin's ports/tcp | The program on the TV an installed plugin belongs to, under the plugin's name (its manifest lists the ports) | amber | Its own access rules, not CleanYourTV's (green when it listens on loopback only) |
 | 8791, 8792/tcp | Wallpapers and Cards phone pages | green | While they are open: a 6-digit code, 15 and 10 minutes |
+| 8793/tcp | Add a source phone page | green | While it is open: a 6-digit code, 10 minutes |
 | 8794/tcp | Phone remote | green | Paired phones only (a key each, the TV keeps a hash), home-network addresses only, requests from other pages refused; plain HTTP on your Wi-Fi |
 | One the system picks | Sonos volume events (opt-in) | green | Only the chosen speaker's address, on a random path, while the option is on |
 | 9080/tcp | Netflix second screen (DIAL) | amber | Phones on the network can start Netflix and hand it a video |
@@ -85,13 +87,11 @@ only is green whatever it is. Nothing in the view names an address, a MAC, a tok
 | Any, held by `upnpd` | LG's UPnP media renderer (DLNA) | amber | Devices on the network can play media on the TV |
 
 UDP sockets from port 32768 up that are not in the table are the reply ports of discovery clients and are counted, not listed.
-On an 86UR8000 (webOS 25) on 2026-10-29, before the web inspector option, this showed 9998 in red, SSH amber (dropbear
-without `-s`), LG's AirPlay, Cast, SSAP, UPnP and Netflix ports amber, our 8765 (loopback) and 8794 green, and as unknown: 515
-(systemd: LG's `cups-lpd.socket`, now in the table), 1842 (a Homebrew Channel app's service, `org.webosbrew.inputhook`), 9761 (LG's
-`tvlink-network-proxy`), 18181 and 36866 (LG's DIAL through `xinetd`, now in the table).
+On a tested webOS 25 TV, LG's AirPlay, Cast, SSAP, UPnP and Netflix ports show amber, our 8765 (loopback) and 8794 green, and as
+unknown: 1842 (a Homebrew Channel app's service, `org.webosbrew.inputhook`) and 9761 (LG's `tvlink-network-proxy`).
 
 The same view lists **services**: our parts (and any that failed to load), the boot scripts in `/var/lib/webosbrew/init.d`, whether
-the watchdog runs, ShowsApp, and LG's programs the debloat stops (stopped, or running again: from **Check that it works**, at
+the watchdog runs, the programs of plugins, and LG's programs the debloat stops (stopped, or running again: from **Check that it works**, at
 most every five minutes from here). **LG's running services** lists all of LG's systemd services (`systemctl`, only when opened).
 
 ## Network notifications
@@ -151,17 +151,18 @@ releases of this repository; there is no signature.
 
 ## Photo feed (screensaver)
 
-Optional and off until a setup code from a server that offers a photo feed (for example photo-server) is pasted on the Wallpapers
+Optional and off until a setup code from a server that offers a photo feed is pasted on the Wallpapers
 phone page. The service then reads that server's feed over HTTPS only, trusting only the root certificate in the setup code, with a
 token that can only read the feed; it follows no redirects. The token is kept in `config.json` (root only) and is never returned by
 the service or given to the launcher. At most 30 photos (40 MB) are kept on the TV. See [Screensaver](screensaver.md).
 
 ## Continue watching
 
-Home's first grid row reads ShowsApp on the TV itself (`127.0.0.1:9000`, no key from the TV). The show and
-film pictures it names come from `image.tmdb.org` (HTTPS only, no redirects, at most 1 MB each): the service fetches them when Home
-shows them and keeps at most 12 MB of pictures in memory, never on disk; the Home page only ever sees an id. Switch the row off in **Customize** >
-**Continue watching** > **Show on Home** and nothing is read.
+The cards come from the linked services (below), from LG's own rows, and from [plugins](sources.md) that give some. A plugin's cards
+are checked before Home gets them: they can only open the apps its manifest lists, and their pictures come over HTTPS or from the
+plugin's own program on the TV, never from another address of the TV. The service fetches the pictures when Home shows them (no
+redirects, at most 1 MB each) and keeps at most 12 MB in memory, never on disk; the Home page only ever sees an id. Switch the rows
+off in **Customize** > **Continue watching** > **Show on Home** and nothing is read.
 
 For the other apps, the service reads the rows LG's own Home shows (YouTube, Disney+, Apple TV and the like) from LG's content miner
 on the TV: its database, which only that LG service may read, is read as that service (`luna-send -a com.webos.service.contentminer`,
@@ -219,7 +220,7 @@ last read for Continue watching (above), with Home's switches and removed cards,
 | `disney.api.edge.bamgrid.com` (HTTPS), Disney+'s search | Disney+ is linked | The words, with the account's key, as Continue watching sends it |
 | Your Plex server (`/hubs/search`) | Plex is linked and the Plex app (or PLX) is installed | The words, with the server's key, at the address Continue watching uses |
 | `v3-cinemeta.strem.io` (HTTPS), Stremio's public catalogue | Stremio is installed | The words only: no account, no key |
-| ShowsApp on the TV (`127.0.0.1:9000`) | ShowsApp is installed | The words; nothing leaves the TV |
+| An installed [plugin](sources.md) with a library | One of its apps is on the TV | The words; what the plugin does with them is its own (its permissions are shown before you install it) |
 
 No device id, no cookie, no user agent and no name of the TV are sent. The links Plex gives for each service are affiliate links
 (a tracker that forwards to the service): they are never opened or asked; only the service's own link written inside them is read,
@@ -293,3 +294,11 @@ the package and launcher names the updater already expects.
 
 Open a private security advisory on the [GitHub repository](https://github.com/LanceSandino/cleanyourtv-WebOS/security/advisories),
 or an issue that does not include exploit details.
+
+## Sources
+
+A source the owner adds ([Plugins and sources](sources.md)) can put code on the TV that runs as root, so the manager says so before the
+first source and before automatic updates are switched on. What the service does: https only, no address of the TV itself, no redirects
+with a token or a certificate of its own, a setup code's certificate as the only one trusted, size and time limits, a SHA-256 for
+every file, archives with links or paths outside their folder refused before anything runs, and automatic updates off by default and
+only for what was already installed from that source. A source's address, token and certificate stay in `config.json` (mode 600).

@@ -14,15 +14,14 @@
 // the photos ({saver: 'start'}). Over an HDMI input (a console or a set-top box is in use even when the remote is not) LG decides, as
 // before this launcher.
 // An app in front is left there: Home never comes over it. Bringing Home forward sends the app to the background and makes LG end its
-// media pipeline, so a paused video or a place in a menu was lost three minutes after the last key (a TV, 2026-12-23, twice
-// over Netflix in six minutes), and music stopped (2026-11-23, five times in 23 minutes). LG asks every three minutes (180 s) while
-// nothing is pressed. It is told no at first; when the app has been idle for about twelve minutes (the fourth question in a row), it is
-// told yes, and LG's own screensaver covers the still picture without closing the app. A longer gap between two questions means a key
-// was pressed or something played: the count starts again. Music (a pipeline for sound without a picture decoder, as Spotify holds one)
-// is told no for as long as it plays, since LG does not count sound as use.
-// Every answer is kept in a short record on the TV's storage (screensaver-answers.log, the last 40), with how long it took and what LG
-// replied ("The response is too late", an invalid parameter): the service's own log is in /tmp and gone after the reboot such a fault
-// causes, so this is what says why LG counted an answer as missing.
+// media pipeline, so a paused video or a place in a menu was lost three minutes after the last key, and music stopped the same way
+// (both seen on a TV). LG asks every three minutes (180 s) while nothing is pressed. It is told no at first; when the app has been
+// idle for about twelve minutes (the fourth question in a row), it is told yes, and LG's own screensaver covers the still picture
+// without closing the app. A longer gap between two questions means a key was pressed or something played: the count starts again.
+// Music (a pipeline for sound without a picture decoder, as Spotify holds one) is told no for as long as it plays, since LG does
+// not count sound as use. Every answer is kept in a short record on the TV's storage (screensaver-answers.log, the last 40), with
+// how long it took and what LG replied ("The response is too late", an invalid parameter): the service's own log is in /tmp and
+// gone after the reboot such a fault causes, so this is what says why LG counted an answer as missing.
 const fs = require('fs'),
   os = require('os'),
   path = require('path');

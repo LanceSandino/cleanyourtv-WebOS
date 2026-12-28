@@ -16,7 +16,7 @@ const FILE = 'cytv-token.js',
 const TOKEN = P.D + '/api-token',
   ON = P.D + '/api-token-on';
 // the folders of our apps that call the service: the launcher (D/app), the manager, the picker and the notify app (its volume bar
-// waits for the next change, sonos.js). The launcher runs from the copy stage-home.sh mounts over LG's Home (D/home-overlay), made
+// waits for the next change, the sonos add-on). The launcher runs from the copy stage-home.sh mounts over LG's Home (D/home-overlay), made
 // when Home is taken over: it gets the token too, where it exists (a TV that keeps LG's Home has none), or the launcher could never
 // send it.
 const appDirs = () => [

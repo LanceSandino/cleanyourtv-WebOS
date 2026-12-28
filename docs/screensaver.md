@@ -28,7 +28,7 @@ The photos hang behind the mat, each in its own window with a bevelled edge, who
 and the photos that follow it of the same orientation beside it (up to two, or three portraits with **Photos at a time**: up to
 three); the first that does not fit is shown next. A photo near the screen's shape, and with **One** any landscape photo, fills the
 inside of the frame instead. The label shows what the photo feed says: the caption and the day it was taken (or else added). A day
-added that many of the photos share is the day they were brought in together (an import, such as photos taken over from PhotoFrame), not
+added that many of the photos share is the day they were brought in together (an import, such as photos taken over from another service), not
 a day to show: it is left out (at least 10 photos and a fifth of them on one day added, with no day taken).
 Nothing moves but the cross-fade from one photo to the next; the frame is drawn once, from a few small pictures that come with the
 launcher (`app/saver-*.webp`): the woods cut by `tools/saver-wood.mjs` from photographed wood textures of
@@ -83,10 +83,9 @@ already on the TV keep the screensaver going.
 ## Setting up a photo feed
 
 1. On the server that offers the feed, create a token for the TV and copy its **setup code** (it starts with `cyfp1.`). The code
-   holds the server's address, a token that can only read the feed, and the server's own root certificate. In
-   [photo-server](#photo-server-and-photoframe) this is **Admin** > **Photo feeds**, on the server itself.
+   holds the server's address, a token that can only read the feed, and the server's own root certificate.
 2. On the TV: **Customize** > **Screensaver** > **Photo feed...** shows a QR code and an address with a 6-digit code. Open it on a
-   phone, or type the address on a computer on the same network (the computer that runs photo-server works: copy the setup code
+   phone, or type the address on a computer on the same network (the computer that runs the photo server works: copy the setup code
    there and paste it straight in); the page opens on **Photo feed**. Paste the code and choose **Check and save**. The code is tried
    before it is saved. The CleanYourTV app's **Wallpapers** screen shows the feed (**Photo feed**: how many photos, when it was read)
    and can disconnect it.
@@ -94,6 +93,10 @@ already on the TV keep the screensaver going.
 The token is kept in `config.json` (readable by root only) and is never shown again or sent to the launcher. The TV talks to the
 server over HTTPS only, trusts only the certificate in the code, and follows no redirects. To stop, choose **Disconnect the photo
 feed** on the phone page (its photos leave the TV), and revoke the token on the server.
+
+The feed ships as a bundled add-on, **Photo feed**: **More** > **Add-ons** switches it off as a whole (after a restart). Its rows
+and its endpoints go with it, and its setup stays for when it is switched on again. The screensaver then shows the Wallpapers
+photos.
 
 Over SSH the same works on the TV itself:
 
@@ -115,12 +118,6 @@ Any server can offer a photo feed; the TV needs only these two calls and a setup
 A refused token is `401`; the TV then keeps showing what it has and says so on the phone page. The **setup code** is `cyfp1.` and
 base64url (no padding) of the JSON `{"u": "https://<host>[:port]", "t": "<token>", "ca": "<root certificate, base64 DER>"}`; `ca` may
 be left out for a server with a publicly trusted certificate. The TV sends the address in `u` exactly as given, also as the `Host`.
-
-### photo-server and PhotoFrame
-
-The first server with a photo feed is photo-server, which imports a PhotoFrame frame's photos read-only on the server and offers
-them, with its other photos, as a feed (**Admin** > **Photo feeds**). The TV never talks to PhotoFrame or holds the PhotoFrame identity:
-hiding a photo in photo-server hides it on the TV too.
 
 ## Service API
 

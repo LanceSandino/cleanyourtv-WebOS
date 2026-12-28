@@ -1,0 +1,10 @@
+{
+  "id": "photofeed",
+  "name": "Photo feed",
+  "version": "1.0.0",
+  "kind": "service",
+  "description": "Photos from your own server's photo feed for the screensaver and Wallpapers.",
+  "entry": { "service": "service.js" },
+  "permissions": [],
+  "routes": ["/api/photofeed/"]
+}

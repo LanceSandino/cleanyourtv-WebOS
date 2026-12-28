@@ -1,13 +1,13 @@
 // Continue watching: the episodes and films a highlighted app on Home shows in a row under it (app/src/js/watch.js), things started
-// and not finished, never app shortcuts. From ShowsApp on this TV (what is playing, or the episode each show is in the middle of,
-// then what its channel plays next), Plex, Stremio and Disney+ once linked (plex.js, stremio.js, disney.js: what is partly watched), and
-// for the other apps the row LG's own Home shows under them (lgrows.js, without LG's advertisements; not Disney+'s once it is linked;
-// with LG's picks switched off, watch.lgPicks false, only the rows the apps wrote themselves, and LG's content miner is not read).
-// Read here, by the root service:
-// ShowsApp answers programs on the TV but refuses web pages, and the pictures are fetched here and served from memory, so the Home
-// page never contacts another site.
-// A TV without ShowsApp is not asked on every read: one that does not answer is left alone for a while (TM_AWAY_*).
-//   GET /api/watch/rows        {items: [{key, group, title, sub, img, progress, next, launch: {id, params}, source, pick}]}
+// and not finished, never app shortcuts. From the running add-ons that have such cards (addons.js providers('watch'): Plex, and what the
+// owner installed), Stremio and Disney+ once linked (stremio.js, disney.js: what is partly watched), and for the other apps the row
+// LG's own Home shows under them (lgrows.js, without LG's advertisements; not Disney+'s once it is linked; with LG's picks switched
+// off, watch.lgPicks false, only the rows the apps wrote themselves, and LG's content miner is not read).
+// Read here, by the root service; the pictures are fetched here and served from memory, so the Home page never contacts another site.
+// An add-on's cards are checked before Home gets them (cardOf) and one that is slow or fails leaves the others.
+//   GET /api/watch/rows        {items: [{key, group, title, sub, img, progress, next, whole, launch: {id, params}, source, pick}],
+//                              sources: [{name, title, apps, tint, account}]} (sources: the add-ons that give cards, also one that is
+//                              switched off in watch.off; account: it is linked with a code; whole: Remove takes the whole show)
 //                              (pick: on LG's rows, true for what LG's servers chose, false for a row the app wrote itself)
 //                              (group: what Remove on Home takes away, a whole show or a film; the launcher keeps that list)
 //   GET /api/watch/img/<id>    a picture named in items, from memory
@@ -19,39 +19,53 @@ const web = require('./web'),
   fetch = require('./fetch'),
   DISNEY_APP = require('./disney').APP;
 
-const SHOWSAPP = process.env.CYTV_SHOWSAPP || 'http://127.0.0.1:9000', // another address only for the tests
-  SHOWSAPP_APP = 'com.example.showsapp',
-  ROWS_MS = 20 * 1000,
-  SHOWS_MS = 10 * 60 * 1000,
-  // ShowsApp not answering (a TV without it): asked again after 30 s, then twice as long each time, at most every 10 minutes, and at
-  // once when its switch is turned on again, so one installed or started later (after the service at boot) is still found
-  TM_AWAY_MIN_MS = 30 * 1000,
-  TM_AWAY_MAX_MS = 10 * 60 * 1000,
+const ROWS_MS = 20 * 1000,
+  SOURCE_MS = 9 * 1000, // an add-on that takes longer is left out of this read
   IMG_MAX = 200, // pictures named (an address each)
   IMG_BYTES = 1024 * 1024, // one picture at most
-  IMG_TOTAL = 12 * 1024 * 1024, // the pictures kept in memory at most (the oldest are dropped, fetched again when shown)
-  TM_MAX = 6; // ShowsApp's cards: one per show
-// pictures only from TMDB's image host, in a TV-sized width
-const TMDB = /^https:\/\/image\.tmdb\.org\/t\/p\/[a-z0-9]+\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/,
-  METAHUB = /^https:\/\/images\.metahub\.space\/[a-z]+\/[a-z]+\/tt\d+\/img$/,
+  IMG_TOTAL = 12 * 1024 * 1024; // the pictures kept in memory at most (the oldest are dropped, fetched again when shown)
+// pictures only from the services' own image hosts
+const METAHUB = /^https:\/\/images\.metahub\.space\/[a-z]+\/[a-z]+\/tt\d+\/img$/,
   DISNEY_IMG =
     /^https:\/\/disney\.images\.edge\.bamgrid\.com\/ripcut-delivery\/v2\/variant\/disney\/[0-9a-f-]{36}\/scale\?width=\d+&aspectRatio=1\.78&format=jpeg$/,
   LG_IMG = /^https?:\/\/(aic\.imagesvc\.lgtvcommon\.com|ngfts\.lge\.com)\//;
-// "S8 E9 · An Episode"; ShowsApp's titles can be file names ("Show A S08E09 - The Simple...")
-const esc = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-function ep(show, s, e, t) {
-  const name = String(t || '')
-    .replace(new RegExp('^(' + esc(show || '') + '[\\s._-]*)?S\\d+\\s*E\\d+\\b[\\s._:\\u00B7-]*', 'i'), '')
-    .trim();
-  return 'S' + s + ' E' + e + (name ? ' \u00B7 ' + name : '');
-}
 
-// ShowsApp's film launch: year and tmdb_id only when they are what it takes (it opens normally on anything else)
-function filmPlay(name, year, tmdb) {
-  const play = /** @type {any} */ ({ film: String(name) });
-  if (Number.isInteger(year) && year >= 1870 && year <= 2100) play.year = year;
-  if (typeof tmdb === 'string' && /^tmdb:\d+$/.test(tmdb)) play.tmdb_id = tmdb;
-  return play;
+// an add-on's card as Home gets it: texts of a sane length, a launch only into the add-on's own apps; null when it is not one
+const text = (v, n) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').replace(/[\u0000-\u001f]+/g, ' ').slice(0, n);
+function cardOf(it, p, pic) {
+  if (!it || typeof it !== 'object' || !text(it.title, 200).trim() || !it.launch || p.apps.indexOf(it.launch.id) < 0) return null;
+  const key = text(it.key, 200),
+    group = text(it.group, 170),
+    params = it.launch.params && typeof it.launch.params === 'object' ? it.launch.params : {};
+  if (!key || !/^[a-z]+:./.test(group) || JSON.stringify(params).length > 4096) return null;
+  const n = Number(it.progress),
+    out = /** @type {any} */ ({
+      key: key.indexOf(p.id + '-') === 0 ? key : p.id + '-' + key,
+      group,
+      source: p.id,
+      title: text(it.title, 200),
+      sub: text(it.sub, 300),
+      img: pic(it.img),
+      progress: n > 0 ? Math.min(1, n) : null,
+      launch: { id: it.launch.id, params },
+    });
+  if (text(it.who, 40)) out.who = text(it.who, 40); // whose card it is, on an account with several people
+  if (it.next === true) out.next = true;
+  if (it.whole === true) out.whole = true;
+  return out;
+}
+// what p gives within ms, else (or when it fails) nothing
+function within(p, ms) {
+  let timer = null;
+  const late = new Promise(resolve => {
+    timer = setTimeout(() => resolve([]), ms);
+  });
+  return Promise.race([Promise.resolve(p).then(x => (Array.isArray(x) ? x : [])), late])
+    .catch(() => [])
+    .then(x => {
+      clearTimeout(timer);
+      return x;
+    });
 }
 
 function create(ctx) {
@@ -61,20 +75,16 @@ function create(ctx) {
     cacheAt = 0,
     last = /** @type {any[]} */ ([]); // the cards of the last read, kept for search.js (it never reads them itself)
   // a picture's id for the page; the address (with a Plex server's key in it) stays here
-  function remember(u) {
+  function remember(u, away) {
     const id = crypto.createHash('sha1').update(u).digest('hex').slice(0, 16);
     if (!imgs[id]) {
-      imgs[id] = { url: u, buf: null, type: '', at: 0 };
+      imgs[id] = { url: u, buf: null, type: '', at: 0, away: !!away };
       imgOrder.push(id);
       while (imgOrder.length > IMG_MAX) delete imgs[imgOrder.shift()];
     }
     return '/api/watch/img/' + id;
   }
-  // TMDB (ShowsApp) in a TV-sized width; Stremio's image host; the linked Plex server (an address built here, not taken from data)
-  const pic = (url, width) => {
-    const u = typeof url === 'string' ? url.replace(/\/t\/p\/[a-z0-9]+\//, '/t/p/' + width + '/') : '';
-    return TMDB.test(u) ? remember(u) : '';
-  };
+  // Stremio's and Disney+'s image hosts
   const metahubPic = url => (typeof url === 'string' && METAHUB.test(url) ? remember(url) : '');
   // LG's rows: the app's own picture (HTTPS), else LG's copy from its image servers
   const lgPic = (url, url4k) =>
@@ -83,7 +93,15 @@ function create(ctx) {
       : typeof url4k === 'string' && LG_IMG.test(url4k) && url4k.length < 2048
         ? remember(url4k)
         : '';
-  const plexPic = url => (typeof url === 'string' && /^https?:\/\//.test(url) ? remember(url) : '');
+  // an add-on's pictures: one that ships with CleanYourTV gives any address (a server on the network); an installed one https
+  // addresses, or the programs on the TV its manifest lists, and its pictures never reach another address of the TV itself
+  const addonPic = p => url => {
+    if (typeof url !== 'string' || url.length > 2048) return '';
+    if (p.bundled) return /^https?:\/\//.test(url) ? remember(url) : '';
+    const port = /^http:\/\/127\.0\.0\.1:(\d{1,5})\//.exec(url);
+    if (port) return p.local.indexOf(+port[1]) >= 0 ? remember(url) : '';
+    return /^https:\/\//.test(url) ? remember(url, true) : '';
+  };
   const disneyPic = url => (typeof url === 'string' && DISNEY_IMG.test(url) ? remember(url) : '');
   // a newly linked account shows on the next read, not after the 20 s cache
   const sub = Object.assign({}, ctx, {
@@ -91,8 +109,7 @@ function create(ctx) {
       cache = null;
     },
   });
-  const plex = require('./plex').create(sub),
-    stremio = require('./stremio').create(sub),
+  const stremio = require('./stremio').create(sub),
     disney = require('./disney').create(sub),
     lg = require('./lgrows').create(sub);
   async function sendImg(res, id) {
@@ -100,7 +117,13 @@ function create(ctx) {
     if (!im) return web.notFound(res);
     if (!im.buf) {
       try {
-        const r = await fetch.read(im.url, { allowHttp: !/^https:/.test(im.url), totalMs: 20000, maxBytes: IMG_BYTES, redirects: 0 });
+        const r = await fetch.read(im.url, {
+          allowHttp: !/^https:/.test(im.url),
+          refuseLocal: im.away,
+          totalMs: 20000,
+          maxBytes: IMG_BYTES,
+          redirects: 0,
+        });
         const type = String(r.headers['content-type'] || 'image/jpeg');
         if (!/^image\/(jpeg|png|webp|gif)/.test(type)) return web.notFound(res); // pictures only
         im.buf = r.body;
@@ -120,164 +143,75 @@ function create(ctx) {
     res.end(im.buf);
   }
 
-  // ---- ShowsApp: one card per show, the latest it watched: GET /api/next gives a row per show, newest first, with the episode
-  // it is in the middle of (resume) or the next one to watch (next). A ShowsApp without that call gives what is playing and the
-  // episode each show is in the middle of (/api/now). Never the channel's lineup: that listed many episodes of one show. Read from
-  // loopback with no origin (ShowsApp answers programs on the TV and refuses web pages).
-  const tm = path =>
-    fetch
-      .read(SHOWSAPP + path, { totalMs: 4000, idleMs: 3000, maxBytes: 2 * 1024 * 1024, redirects: 0 })
-      .then(r => JSON.parse(r.body.toString('utf8')));
-  let shows = {},
-    showsAt = 0,
-    tmAwayAt = 0, // when ShowsApp last did not answer (0: it answered, or was not asked yet)
-    tmAwayMs = 0, // how long it is left alone after that
-    tmWasOff = false; // its switch was off at the last read
-  // ShowsApp is asked only while it may be there: after it did not answer, not again until its wait is over (no request on each
-  // read of Home's rows on a TV without it)
-  const tmResting = () => tmAwayAt > 0 && Date.now() - tmAwayAt < tmAwayMs;
-  async function showsapp() {
-    if (tmResting()) return [];
-    let cont = null,
-      brief = null,
-      none = false;
-    try {
-      cont = await tm('/api/next');
-    } catch (e) {
-      none = !e || e.code !== 'status'; // no answer at all (nothing listens): /api/now is not asked either
-    }
-    if (!none)
-      try {
-        brief = await tm('/api/now');
-      } catch (_) {}
-    if (!cont && !brief) {
-      // not installed, or not running
-      tmAwayMs = tmAwayAt ? Math.min(TM_AWAY_MAX_MS, tmAwayMs * 2) : TM_AWAY_MIN_MS;
-      tmAwayAt = Date.now();
-      return [];
-    }
-    tmAwayAt = 0;
-    tmAwayMs = 0;
-    const st = (brief && brief.state) || {},
-      np = st.now_playing,
-      out = [];
-    const playing = (show, s, e) => !!np && np.show === show && np.season === s && np.episode === e;
-    const card = (show, s, e, title, img, progress, play, next) => ({
-      key: 'tm-' + show + '-' + s + '-' + e,
-      group: 'tm:' + show,
-      source: 'showsapp',
-      title: show,
-      sub: ep(show, s, e, title),
-      img,
-      progress: progress > 0 ? Math.min(1, progress) : null,
-      next: !!next,
-      launch: { id: SHOWSAPP_APP, params: { play } },
-    });
-    if (cont && Array.isArray(cont.continue)) {
-      for (const r of cont.continue) {
-        if (!r || !r.show || out.length >= TM_MAX) continue;
-        const img = pic(r.backdrop, 'w780') || pic(r.poster, 'w342');
-        if (r.kind === 'movie') {
-          const p = r.resume;
-          out.push({
-            key: 'tm-film-' + (r.tmdb_id || r.show),
-            group: 'tm:film:' + (r.tmdb_id || r.show),
-            source: 'showsapp',
-            title: String(r.show),
-            sub: '',
-            img,
-            progress: p && p.percent > 0 ? Math.min(1, p.percent / 100) : null,
-            next: false,
-            launch: { id: SHOWSAPP_APP, params: { play: filmPlay(r.show, r.year, r.tmdb_id) } },
-          });
-          continue;
-        }
-        // the episode it is in the middle of, else the next one (when it has aired); a show caught up with nothing next is left out
-        const x = r.resume || (r.next && r.next.aired !== false ? r.next : null);
-        if (!x || !(x.season >= 0) || !(x.episode > 0)) continue;
-        const play = playing(r.show, x.season, x.episode) ? { resume: true } : { show: r.show, season: x.season, episode: x.episode };
-        out.push(card(r.show, x.season, x.episode, x.title, img, r.resume ? (+x.percent || 0) / 100 : 0, play, !r.resume));
-      }
-      return out;
-    }
-    // an older ShowsApp (no /api/next): what is playing, then the episode each other show is in the middle of
-    if (Date.now() - showsAt > SHOWS_MS) {
-      try {
-        const s2 = await tm('/api/shows');
-        shows = {};
-        for (const x of (s2 && s2.shows) || []) if (x && x.show) shows[x.show] = x;
-        showsAt = Date.now();
-      } catch (_) {}
-    }
-    const picOf = (show, poster) => (shows[show] && pic(shows[show].backdrop, 'w780')) || pic(poster, 'w342');
-    const seen = {};
-    if (np && np.show) {
-      const len = +np.length_seconds || 0,
-        pos = +np.position_seconds || 0;
-      out.push(
-        card(np.show, np.season, np.episode, np.title, picOf(np.show, np.poster), len > 0 ? pos / len : (+np.percent_complete || 0) / 100, {
-          resume: true,
-        })
-      );
-      seen[np.show] = 1;
-    }
-    for (const sh of Array.isArray(st.shows) ? st.shows : []) {
-      if (!sh || !sh.show || seen[sh.show] || out.length >= TM_MAX) continue;
-      const ip = (Array.isArray(sh.in_progress) ? sh.in_progress : [])
-        .filter(x => x && x.season > 0 && x.episode > 0)
-        .sort((a, b) => b.season - a.season || b.episode - a.episode)[0];
-      if (!ip) continue;
-      out.push(
-        card(sh.show, ip.season, ip.episode, '', picOf(sh.show, sh.poster), (+ip.percent || 0) / 100, {
-          show: sh.show,
-          season: ip.season,
-          episode: ip.episode,
-        })
-      );
-      seen[sh.show] = 1;
-    }
-    return out;
-  }
+  // the add-ons with cards, the installed ones before those that ship with CleanYourTV
+  const providers = () => {
+    const a = ctx.feature && ctx.feature('addons');
+    return a && a.providers ? a.providers('watch') : [];
+  };
+  const offNow = () => (ctx.config.get().watch || {}).off || [];
 
   async function rows() {
     if (cache && Date.now() - cacheAt < ROWS_MS) return cache;
     const wc = ctx.config.get().watch || {},
-      lgOn = wc.lg !== false;
-    // ShowsApp's switch turned on again: it is asked at once, not after the wait of a ShowsApp that did not answer
-    if (wc.tm !== false && tmWasOff) tmAwayAt = 0;
-    tmWasOff = wc.tm === false;
-    const [t, px, st, dn, l] = await Promise.all([
-      wc.tm === false ? [] : showsapp(),
-      plex.items(plexPic).catch(() => []),
+      lgOn = wc.lg !== false,
+      from = providers(),
+      off = offNow();
+    const [own, st, dn, l] = await Promise.all([
+      Promise.all(
+        from.map(async p => {
+          if (off.indexOf(p.id) >= 0 || typeof p.part.items !== 'function') return []; // switched off: not asked at all
+          const pic = addonPic(p);
+          const list = await within(
+            Promise.resolve().then(() => p.part.items()),
+            ctx.sourceMs || SOURCE_MS // shorter only in the tests
+          );
+          return list
+            .slice(0, 20)
+            .map(it => cardOf(it, p, pic))
+            .filter(Boolean);
+        })
+      ),
       stremio.items(metahubPic).catch(() => []),
       disney.items(disneyPic).catch(() => []),
       lgOn ? lg.items(lgPic, { picks: wc.lgPicks !== false }).catch(() => []) : [],
     ]);
     // a linked Disney+ replaces LG's row for it (LG's picks of the season, nothing of the account's)
-    const lgRows = disney.status().linked ? l.filter(i => i.app !== DISNEY_APP) : l;
-    // what ShowsApp has started, what Plex, Stremio and Disney+ have partly watched, ShowsApp's next, then LG's rows of the other apps
+    const lgRows = disney.status().linked ? l.filter(i => i.app !== DISNEY_APP) : l,
+      cards = /** @type {any[]} */ ([]).concat(...own);
+    // what the add-ons, Stremio and Disney+ have partly watched, what the add-ons play next, then LG's rows of the other apps
     cache = {
       items: /** @type {any[]} */ ([]).concat(
-        t.filter(i => !i.next),
-        px,
+        cards.filter(i => !i.next),
         st,
         dn,
-        t.filter(i => i.next),
+        cards.filter(i => i.next),
         lgRows
       ),
+      sources: from.map(p => ({ name: p.id, title: p.title, apps: p.apps, tint: p.tint, account: typeof p.part.link === 'function' })),
     };
     cacheAt = Date.now();
     last = cache.items;
     return cache;
   }
 
-  const services = { plex, stremio, disney };
+  // the accounts linked with a code: the add-ons' that have one, and the two built in
+  const accounts = () => {
+    const out = {};
+    for (const p of providers()) if (typeof p.part.link === 'function') out[p.id] = p.part;
+    return Object.assign(out, { stremio, disney });
+  };
   async function handle(req, res, u, body) {
     if (u === '/api/watch/rows') return web.json(res, await rows());
-    if (u === '/api/watch/accounts') return web.json(res, { plex: plex.status(), stremio: stremio.status(), disney: disney.status() });
+    if (u === '/api/watch/accounts') {
+      const all = accounts(),
+        out = {};
+      for (const k of Object.keys(all)) out[k] = all[k].status();
+      return web.json(res, out);
+    }
     if ((u === '/api/watch/link' || u === '/api/watch/unlink') && req.method === 'POST') {
       const name = String((await body(req)).service || ''),
-        sv = services[name];
+        all = accounts(),
+        sv = Object.prototype.hasOwnProperty.call(all, name) ? all[name] : null;
       if (!sv) return web.json(res, { error: 'unknown service' }, 400);
       cache = null;
       if (u === '/api/watch/unlink') {
@@ -293,8 +227,9 @@ function create(ctx) {
   }
   // the cards of the last read (Home reads them when it is shown and every minute), without reading anything
   const known = () => last.slice();
-  // services: the linked accounts themselves, for where.js (Where to watch asks them with the same keys, one copy of each)
-  return { name: 'watch', prefix: '/api/watch/', handle, rows, known, services };
+  // services: the accounts built in, for where.js (Where to watch asks them with the same keys, one copy of each)
+  // changed(): the next read is a new one (an account was linked, an add-on has news)
+  return { name: 'watch', prefix: '/api/watch/', handle, rows, known, services: { stremio, disney }, changed: sub.changed };
 }
 
-module.exports = { create, TMDB, filmPlay };
+module.exports = { create };

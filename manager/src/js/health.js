@@ -203,7 +203,9 @@ function healthRows() {
         fn: null,
       });
       rows.push({ label: 'Watchdog', sub: sv.boot.watchdog ? 'running' : 'not running', tone: sv.boot.watchdog ? 'g' : 'a', fn: null });
-      if (sv.showsapp) rows.push({ label: 'ShowsApp', sub: sv.showsapp.running ? 'running' : 'not running', fn: null });
+      (sv.programs || []).forEach(function (p) {
+        rows.push({ label: p.title, sub: p.running ? 'running' : 'not running', fn: null });
+      });
       if (sv.debloat && sv.debloat.on)
         sv.debloat.daemons.forEach(function (d) {
           rows.push({

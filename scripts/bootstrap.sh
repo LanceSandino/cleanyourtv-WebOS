@@ -128,13 +128,16 @@ backup() {
   # an update keeps the running version's files, so a failed start can be undone
   if [ "$MODE" = update ]; then
     # (not the input hook: it stays loaded in lginput2, and a rollback must not write over it; see copy_files)
-    (cd $D && tar czf backup/service-prev.tgz $(ls *.js *.sh 10-cleanyourtv-home 15-cleanyourtv-debloat 2>/dev/null) 2>/dev/null)
+    (cd $D && tar czf backup/service-prev.tgz $(ls *.js *.sh 10-cleanyourtv-home 15-cleanyourtv-debloat 2>/dev/null) $(ls -d addons-bundled 2>/dev/null) 2>/dev/null)
   fi
 }
 
 # ---- the service files ----
 copy_files() {
   cp $S/helper/*.js $D/
+  rm -rf $D/addons-bundled; [ -d $S/helper/addons-bundled ] && cp -r $S/helper/addons-bundled $D/   # add-ons that ship with the package (addons.js)
+  # parts that became bundled add-ons: their old copies beside the service go (the rollback's archive, made before this, has them)
+  rm -f $D/sonos.js $D/lgvolume.js $D/hdmivolume.js $D/photofeed.js $D/plex.js
   [ -d $S/i18n ] && { mkdir -p $D/i18n; cp $S/i18n/* $D/i18n/; }   # the translations, for the phone pages (helper/i18n.js)
   if [ -f $S/BUILD ]; then cp $S/BUILD $D/BUILD; else rm -f $D/BUILD; fi   # the commit of a test build
   cp $S/scripts/* $D/
@@ -216,11 +219,29 @@ clean_sh() {
   sh -c 'for f in /proc/$$/fd/*; do n=${f##*/}; [ "$n" -gt 2 ] 2>/dev/null && (eval "exec $n>&-") 2>/dev/null && eval "exec $n>&-"; done; exec sh "$0" "$@"' "$@" </dev/null
 }
 
+# the sources that a rollback set aside (restore_previous) go back into the settings; only while no older service is running
+unpark_sources() {
+  [ -f $D/backup/sources.json ] || return 0
+  $J unpark "$D/config.json" "$D/backup/sources.json" || warn "the sources could not be put back; they are in $D/backup/sources.json"
+}
+
+# the previous version's files over the new ones. The bundled add-ons are taken out first: one the old version does not have would
+# be loaded beside the part of the old service that does the same. A version from before sources does not leave them out of what it
+# gives the launcher page (apps.js), tokens and all: they are set aside until a version that knows them is installed again
+restore_previous() {
+  [ -f $D/backup/service-prev.tgz ] || return 0
+  rm -rf $D/addons-bundled
+  (cd $D && tar xzf backup/service-prev.tgz)
+  grep -q 'delete c\.sources' $D/apps.js 2>/dev/null || $J park "$D/config.json" "$D/backup/sources.json" ||
+    warn "the sources could not be set aside: the previous version gives their tokens to the launcher page"
+}
+
 # ---- an update: restart the service on the new files; go back to the previous files if it does not answer ----
 restart_for_update() {
   say "restarting the service"
   pkill -f "[c]leanyourtv/watchdog.sh"   # the boot script below starts the watchdog of the new files
   pkill -f "[c]leanyourtv/helper.js"; sleep 1
+  unpark_sources
   clean_sh $D/10-cleanyourtv-home keep
   ok=0
   for i in $(seq 1 15); do
@@ -232,7 +253,7 @@ restart_for_update() {
     warn "the new service (${hv:-not answering}) did not come up; going back to the previous files"
     pkill -f "[c]leanyourtv/watchdog.sh"
     pkill -f "[c]leanyourtv/helper.js"; sleep 1
-    [ -f $D/backup/service-prev.tgz ] && (cd $D && tar xzf backup/service-prev.tgz)
+    restore_previous
     echo "update to $WANT failed at $(date)" > $D/last-error.txt
     clean_sh $D/10-cleanyourtv-home keep
     exit 1
@@ -250,6 +271,7 @@ restart_for_update() {
 start_install() {
   say "starting (the screen blinks once while the system app manager restarts)"
   pkill -f "[c]leanyourtv/watchdog.sh"; pkill -f "[c]leanyourtv/helper.js"; pkill -f "[l]una-send -i -f"; sleep 1
+  unpark_sources
   clean_sh $D/10-cleanyourtv-home setup
   [ "$(opt debloat)" = 1 ] && sh $D/debloat-stop.sh </dev/null
 }
@@ -295,7 +317,10 @@ copy_files
 install_launcher
 set_options
 boot_scripts
-if [ $START = 0 ]; then say "done. Everything takes effect at the next reboot."; exit 0; fi
+if [ $START = 0 ]; then
+  [ -n "$(service_answers)" ] || unpark_sources   # an older service that still runs must not get them
+  say "done. Everything takes effect at the next reboot."; exit 0
+fi
 if [ "$MODE" = update ]; then restart_for_update; exit 0; fi
 start_install
 [ $VERIFY = 1 ] && verify

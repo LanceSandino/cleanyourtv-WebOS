@@ -60,8 +60,9 @@ Customize's list on the left with the focused section's rows showing on the righ
 Customize's list on the left with that section lit. Lists with pictures show the focused one large on the left: the theme list each
 theme's screenshot, and the Screensaver its frame, mat and photos as an example that follows the focus down its Frame and Mat lists:
 
-- the **dock**: each app in it can be replaced (an app already in the dock swaps places), moved or removed, and **Add an app...**
-  fills a free place. Holding OK on an app gives **Add to dock**, **Move left**, **Move right**, **Remove from dock** and **Hide app**;
+- the **dock**: **Number of apps** says how many it shows, from one to as many as the theme's tiles fit (the list says how many that is); **Automatic** is the theme's
+  own number. Each app in it can be replaced (an app already in the dock swaps places), moved or removed (the dock gets one
+  shorter), and **Add an app...** makes it one longer. The apps that are not in the dock are in the rows below it. Holding OK on an app gives **Add to dock**, **Move left**, **Move right**, **Remove from dock** and **Hide app**;
 - the **top buttons**: move one left or right, remove it, or add Search, Inputs, Settings, Live TV or any app;
 - **Search**: whether it asks services where a title is (see [Search](#search));
 - **hidden apps** (show them again);
@@ -83,8 +84,6 @@ Putting the dock, buttons, hidden apps, order and clock back to the defaults is 
 
 Highlight an app on Home and, a moment later, a row of its episodes, films or videos opens under that app's row:
 
-- **ShowsApp:** one card per show, the latest it watched: the episode you are in the middle of (with a bar for how far you got),
-  or else the next one to watch (marked **Up next on ShowsApp**). Never its channel's whole lineup.
 - **Plex (or PLX), Stremio, Disney+:** what you started and did not finish, with a bar for how far you got. Disney+'s next episode
   of a show you are following is marked **Up next on Disney+**. Disney+'s cards name the profile whose row it is
   (**Disney+ · Robin**); Netflix's say it in the row's own words (**Continue Watching for Robin**). Prime Video's row does not say.
@@ -93,22 +92,24 @@ Highlight an app on Home and, a moment later, a row of its episodes, films or vi
   keep their own row there, from the profile last used in the app: their **Continue watching** comes first (Prime Video with the
   season and episode), then their suggestions. These rows are as fresh as the app last made them; there is no bar for how far you
   got, because the apps do not give it.
- Down goes into the row; OK opens it in that app: ShowsApp at that episode or film (an older ShowsApp app
-without the `play` launch option just opens), Plex, PLX or Stremio at their own Home, where their Continue Watching row has
+- **[Plugins](sources.md) you installed:** one can give an app cards of its own, what you started first, then what comes next
+  (marked **Up next on** its name).
+
+Down goes into the row; OK opens it in that app: Plex, PLX or Stremio at their own Home, where their Continue Watching row has
 the same item first, Disney+ playing that film or episode from where you stopped (Disney+ first asks **Who's watching?** when it
 was not open yet), and the other apps at that video or film, as LG's Home opens it. For an app in the dock, Home slides up to show the row under the dock (as it does when you go down
 into the apps), and back when the row closes. The row closes when you move on along that app's row or above it; going down past it
 keeps it. Nothing is
 shown for apps without episodes, and there are no app shortcuts (your apps are on Home already).
 
-Holding OK on a card offers **Resume** (or **Play**), **Open** the app, **Remove from this row** (for ShowsApp the whole show, so its
+Holding OK on a card offers **Resume** (or **Play**), **Open** the app, **Remove from this row** (the whole show where the row says so, so its
 next episode does not come back), **Hide the row of** that app, and the settings below.
 
 **Customize** > **Continue watching**:
 
 - **Show on Home** switches the rows off (nothing is then read).
-- **ShowsApp** (only where the ShowsApp app is installed) switches ShowsApp's cards off (it is not read then).
-- **Rows from LG for other apps** switches LG's rows off, keeping ShowsApp, Plex, Stremio and Disney+. Under it:
+- A row for each installed plugin that gives cards switches them off (it is not asked then).
+- **Rows from LG for other apps** switches LG's rows off, keeping Plex's, Stremio's, Disney+'s and the plugins'. Under it:
   - **LG's picks** switches off the rows LG's servers chose for an app (YouTube, Disney+, Apple TV, LG Channels: not what you
     watched). The rows the apps write themselves stay (Netflix and Prime Video, their Continue watching
     first), and LG's content miner is not read at all. With the debloat's opt-in group **LG's content miner, from the start**
@@ -126,20 +127,18 @@ next episode does not come back), **Hide the row of** that app, and the settings
   for Disney+. If Disney+ later asks for a new sign-in (after a password change, for one), the row says **Signed out: link again**.
 - A linked service shows its name; OK on it offers **Unlink**. A code is valid for ten minutes.
 
-No password is typed on the TV. The service reads ShowsApp on the TV itself (`127.0.0.1:9000`, which answers programs on the TV and
-refuses web pages) and the linked services; it fetches the pictures and serves them from memory, so the Home page
-contacts no other site. Nothing is shown from ShowsApp when it is not installed, and a ShowsApp that does not answer is not
-asked on every read of the rows: the service leaves it alone for 30 seconds, then twice as long after each unanswered try, at most
-10 minutes, so one started after the TV (or installed later) is still found. Switching **ShowsApp** on asks it again at once.
+No password is typed on the TV. The service reads the linked services and asks the plugins; it fetches the pictures and serves them
+from memory, so the Home page contacts no other site. Plex is a plugin that comes with CleanYourTV: switched off in the
+[manager app](manager.md) (**More** > **Plugins**), Home knows nothing of Plex.
 
 ## Search
 
 **Search** in the top bar says where a film, a show or a video can be watched, and opens it there. Type the title with the TV's
 keyboard, or with the [phone remote](remote.md)'s **Type**; the results follow what you type, in up to four groups:
 
-- **In your apps:** the titles in the rows Home already has (see [Continue watching](#continue-watching)): what ShowsApp, Plex,
-  Stremio and Disney+ have started, the rows Netflix and Prime Video write themselves, and LG's picks while they are on. OK opens the
-  title where its card opens: ShowsApp at that episode or film, Netflix or Prime Video at that title, Disney+ playing it, Plex (or
+- **In your apps:** the titles in the rows Home already has (see [Continue watching](#continue-watching)): what Plex, Stremio,
+  Disney+ and your plugins have started, the rows Netflix and Prime Video write themselves, and LG's picks while they are on. OK opens the
+  title where its card opens: Netflix or Prime Video at that title, Disney+ playing it, Plex (or
   PLX) and Stremio at their Home. Upper or lower case, punctuation, a leading "The", accents and a year in brackets make no
   difference, and one typo is forgiven.
 - **Where to watch:** any title, also one you never started, a moment after you stop typing. One row per title, with its year and
@@ -149,18 +148,18 @@ keyboard, or with the [phone remote](remote.md)'s **Type**; the results follow w
   - **Plex's catalogue** (with your linked Plex account, see [Continue watching](#continue-watching)): which streaming services have
     the title in this TV's country (LG's service country in the TV's settings), and how;
   - **Disney+** (when linked): its own search, for the exact page of the title;
-  - **your Plex server** (when linked) and **ShowsApp** on this TV: what they have;
+  - **your Plex server** (when linked) and the [plugins](sources.md) you installed that have a library: what they have;
   - **Stremio's catalogue** (when Stremio is installed): whether Stremio knows the title.
 
   OK opens Disney+ at the title's page; Netflix, Prime Video and Apple TV at the title (the format their own rows on the TV use);
-  a film in ShowsApp starts as a Continue watching card does. The other apps (Hulu, Peacock, Stremio, Plex and the like) open at
+  a plugin's title as the plugin says. The other apps (Hulu, Peacock, Stremio, Plex and the like) open at
   their Home, to find the title there: the hint at the foot says which. Nothing is asked of a service that is not linked or not
   installed.
 - **Search in:** the installed apps that can open their own search with words: YouTube and YouTube TV (they say so), Disney+ and
   Sling (their own code reads a search; each was seen opening it on a TV, [App deep links](development/app-deeplinks.md)). OK opens that app's
   search for what you typed.
-- **Look in:** only while Where to watch is switched off: ShowsApp, Plex (or PLX) and Stremio, opened at their Home to look there
-  (none of them takes the words from another app; with Where to watch on, those three are asked for the title instead).
+- **Look in:** only while Where to watch is switched off: Plex (or PLX), Stremio and the apps of plugins with a library, opened at their Home to
+  look there (none of them takes the words from another app; with Where to watch on, they are asked for the title instead).
 
 ![Search with words typed: In your apps, Where to watch with the apps on this TV as chips and the other services named, Search in](screenshots/search-where.jpg)
 

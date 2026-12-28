@@ -17,10 +17,11 @@ process.env.CYTV_SERVICE_DIR = path.join(tmp, 'svc');
 process.env.CYTV_LIVE_DIR = path.join(tmp, 'live', 'deep'); // exercises mkdir -p as well
 process.env.CYTV_RUNFILE = path.join(tmp, 'run.json');
 process.env.CYTV_ONSCREEN = path.join(tmp, 'onscreen.json');
-// the phone pages on ports of their own: on a development machine 8791 and 8792 may be taken by something else (ShowsApp)
+// the phone pages on ports of their own: on a development machine 8791 and 8792 may be taken by something else
 process.env.CYTV_WALL_PORT = process.env.CYTV_WALL_PORT || '38791';
 process.env.CYTV_CARDS_PORT = process.env.CYTV_CARDS_PORT || '38792';
 process.env.CYTV_REMOTE_PORT = process.env.CYTV_REMOTE_PORT || '38794';
+process.env.CYTV_SOURCES_PORT = process.env.CYTV_SOURCES_PORT || '38793';
 process.env.CYTV_TELNET_OFF = path.join(tmp, 'webosbrew_telnet_disabled');
 process.env.CYTV_PROC = path.join(tmp, 'proc');
 for (const d of [process.env.CYTV_DIR, process.env.CYTV_SERVICE_DIR, process.env.CYTV_PROC]) fs.mkdirSync(d);
@@ -69,6 +70,31 @@ const req = name => require(path.join(helper, name));
 // a settings store in memory, as the service's config.js gives it
 const memoryConfig = initial => req('config').memory(initial || {});
 
+// the part 'addons' for a test: the add-ons that ship with CleanYourTV named in `own`, loaded by the real loader, and before them
+// stand-ins for installed ones: {id, title, apps, tint, local, process, watch, where}
+let places = 0;
+function addonsFor(ctx, own, others) {
+  const dir = path.join(tmp, 'bundled' + ++places);
+  fs.mkdirSync(dir);
+  for (const id of own || []) fs.symlinkSync(path.join(helper, 'addons-bundled', id), path.join(dir, id));
+  req('paths').ADDONS_BUNDLED = dir;
+  const a = req('addons').create(ctx);
+  a.start();
+  const { providers, programs } = a;
+  const as = x => ({ id: x.id, title: x.title, apps: x.apps, tint: x.tint || '', local: x.local || [], bundled: false });
+  a.providers = what =>
+    (others || [])
+      .filter(x => x[what])
+      .map(x => Object.assign(as(x), { part: x[what] }))
+      .concat(providers(what));
+  a.programs = () =>
+    (others || [])
+      .filter(x => x.process)
+      .map(x => ({ id: x.id, title: x.title, process: x.process, ports: x.local || [] }))
+      .concat(programs());
+  return a;
+}
+
 // run the async body of a test file, then report and clean up
 function run(body) {
   body()
@@ -82,4 +108,4 @@ function run(body) {
     });
 }
 
-module.exports = { root, helper, tmp, ok, fake, call, serve, sleep, req, memoryConfig, run };
+module.exports = { root, helper, tmp, ok, fake, call, serve, sleep, req, memoryConfig, addonsFor, run };

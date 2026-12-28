@@ -62,6 +62,7 @@ function draw() {
     return;
   }
   $('zipbox').style.display = view === 'zip' ? 'block' : 'none';
+  $('srcbox').style.display = view === 'srcaddr' ? 'block' : 'none';
   if (view === 'zip') {
     $('sub').textContent = tr(
       'The weather card shows the weather of this place. Type its ZIP or postal code with the remote\u2019s numbers, the keyboard (OK on ZIP code) or the phone remote\u2019s Type.'
@@ -92,6 +93,7 @@ function draw() {
     $('sub').textContent = tr('Where updates come from');
     return;
   }
+  if (pluginSub()) return;
   if (view === 'livetv') {
     $('sub').textContent = tr('Live TV: your own playlist');
     return;

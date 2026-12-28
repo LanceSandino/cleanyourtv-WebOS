@@ -45,7 +45,7 @@ run(async () => {
       { pickerMode: 'ondemand', notifyWindow: 'overlay', homeSupported: false, homeTakeover: 'standin', supported: true },
     ],
     [
-      "webOS 22 (SDK 7, Node.js 12.21, Chromium 87): a second TV, the oldest supported (D-20261101-1)",
+      'webOS 22 (SDK 7, Node.js 12.21, Chromium 87): a second TV, the oldest supported (D-20261101-1)',
       { model: '86UQ8000AUB', sdk: '7.6.0', firmware: '04.60.91', home: 'com.webos.app.home native', node: 'v12.21.0' },
       {
         pickerMode: 'ondemand',

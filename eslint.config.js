@@ -16,7 +16,7 @@ const mistakes = {
 module.exports = [
   {
     // the service, the scripts the setup runs on the TV, and the tests (tools/check.sh runs them on Node 12.21 too)
-    files: ['helper/*.js', 'scripts/*.js', 'tools/test.js', 'tools/test/**/*.js'],
+    files: ['helper/*.js', 'helper/addons-bundled/**/*.js', 'scripts/*.js', 'tools/test.js', 'tools/test/**/*.js'],
     // ES2019: Node 12 parses ES2019 and a little more, but not ?. and ?? (ES2020); newer functions are caught by
     // tools/test/service.test.js
     languageOptions: { ecmaVersion: 2019, sourceType: 'commonjs', globals: Object.assign({}, globals.node) },

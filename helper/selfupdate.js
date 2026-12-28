@@ -9,6 +9,7 @@ const fs = require('fs'),
 const P = require('./paths'),
   luna = require('./luna'),
   updates = require('./updates'),
+  programs = require('./programs'),
   { cmp } = require('./version');
 
 const TMP = '/tmp/cytv-self.ipk';
@@ -26,6 +27,10 @@ const installedVersion = () => {
   } catch (_) {
     return '0';
   }
+};
+// a plugin's script can still run while the service does not; restarting now would leave it half done
+const waitForPlugins = () => {
+  if (programs.create().running()) throw new Error(programs.BUSY_TEXT);
 };
 async function latest() {
   const r = await updates.latest(readJson(P.CONF, {}));
@@ -48,6 +53,7 @@ async function install() {
       l = await latest();
     say('installed ' + inst + ', latest ' + l.service);
     if (cmp(l.service, inst) <= 0) return say('DONE already up to date');
+    waitForPlugins();
     const name = 'com.cleanyourtv.manager_' + l.service + '_all.ipk';
     say('downloading ' + name);
     try {
@@ -55,6 +61,7 @@ async function install() {
     } catch (e) {
       throw new Error(e.message === 'checksum mismatch' ? 'the package does not match its checksum; nothing was installed' : e.message);
     }
+    waitForPlugins();
     say('installing ' + l.service);
     const r = await luna(
       'luna://com.webos.appInstallService/dev/install',

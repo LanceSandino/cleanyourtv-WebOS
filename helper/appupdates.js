@@ -4,13 +4,13 @@
 // update, F one LG requires before the app opens, N and D none) and joined with the installed apps for their names and versions, since
 // LG's list keeps an app removed since its last check. LG's own apps (systemApp) come with the TV's software and are left out. An
 // update is started as LG's store starts one (its fnAppInstall: com.webos.service.pkgInstall/install {id, subscribe: false, silence:
-// false, target: {deviceId: 'INTERNAL_STORAGE'}}, also in LG's install history on both of the owner's TVs), so LG downloads the app
+// false, target: {deviceId: 'INTERNAL_STORAGE'}}, also in LG's install history on two webOS TVs), so LG downloads the app
 // from its own servers with the TV's own sign-in and checks its signature; nothing here sees LG's credentials. One app at a time (webOS
 // 22 has no queue for several), never the app on screen (an update closes it; LG's own updater waits for it too), and an update that
 // is not done within ten minutes is cancelled (pkgInstall/cancel: an install can wait for an LG sign-in for ever). An app that needs
 // newer TV software first (nsu) is listed but not offered: the TV's software updates are blocked to keep root.
 // The list is read only when asked (it starts LG's install services), never on a timer. Read from LG's store code and the TVs' install
-// history; the list was read on both TVs.
+// history; the list was read on two TVs.
 //   GET  /api/appupdates             {ok, apps: [{id, title, version, required, firmware, blocked}], updating, queued, last}
 //   POST /api/appupdates/update {id} or {all: true}: queued, one at a time; {queued: [ids]} or {error}
 //   GET  /api/appupdates/state       {updating, queued, last}, without asking LG (the manager reads it while updates run)

@@ -8,7 +8,7 @@ web
 
 ## Users
 
-The owner of one rooted LG OLED (OLED65G26LA, webOS 25), who uses it every day from the couch with the LG remote (arrows, OK, Back, magic pointer; no keyboard). A second audience is other rooted LG TV owners who install it from the public GitHub repository with one command. They are comfortable with SSH, and want a Home screen that is faster and calmer than LG's.
+Owners of a rooted LG webOS TV who use it from the couch with the LG remote (arrows, OK, Back, magic pointer; no keyboard). They install it from the public GitHub repository with one command. They are comfortable with SSH, and want a Home screen that is faster and calmer than LG's.
 
 ## Product Purpose
 
@@ -20,7 +20,7 @@ A fast alternative to LG's cumbersome interface, made possible by root: it repla
 
 ## Operating Context
 
-LG webOS 25 on a 65 inch OLED, viewed from about 3 m. The launcher is a plain web page (1920x1080) mounted over `com.webos.app.home` at boot by the Homebrew Channel's init scripts, backed by a small Node helper running as root on `127.0.0.1:8765`. Installed and updated over SSH. The TV's GPU is weak, and the TV can be in standby or unreachable at any time.
+LG webOS 22 and newer, on a TV viewed from about 3 m. The launcher is a plain web page (1920x1080) mounted over `com.webos.app.home` at boot by the Homebrew Channel's init scripts, backed by a small Node helper running as root on `127.0.0.1:8765`. Installed and updated over SSH. The TV's GPU is weak, and the TV can be in standby or unreachable at any time.
 
 ## Capabilities and Constraints
 
@@ -34,7 +34,7 @@ LG webOS 25 on a 65 inch OLED, viewed from about 3 m. The launcher is a plain we
 - Remote only, readable from 3 m.
 - No private data in the repository: playlist addresses, access keys, IP addresses and the owner's name stay out.
 - Fast on the TV's weak GPU: only transform and opacity animate; no blur, masks or filters; the last layout is cached for an instant first paint.
-- Undecided: other TV models and firmware (only the G2 on webOS 25 is tested); favourites and recording for Live TV; a first-run hint for hold-OK (the owner removed the earlier hint because it felt noisy).
+- Undecided: more TV models and firmware (see the tested TVs page); favourites and recording for Live TV; a first-run hint for hold-OK (an earlier hint was removed because it felt noisy).
 
 ## Brand Commitments
 
@@ -43,7 +43,7 @@ Public name: "CleanYourTV for LG webOS". The home-screen design follows the Andr
 ## Evidence on Hand
 
 - Screenshots of the real launcher in `docs/screenshots/` (home, grid, options, customize, inputs, Live TV guide).
-- A tested install on a TV, a working Live TV player on the owner's playlist (about 1,050 channels, XMLTV guide), picture notifications verified over Plex, Prime Video (DRM) and an HDMI input.
+- A tested install on a TV, a working Live TV player on a large playlist with an XMLTV guide, picture notifications verified over Plex, Prime Video (DRM) and an HDMI input.
 - A critique of the layout (score 25/40) saved in `.impeccable/critique/` (local, not for the repository).
 - Absent: usage data from other users, feedback from other owners, tests on any other TV model.
 

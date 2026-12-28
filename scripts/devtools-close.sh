@@ -13,7 +13,7 @@
 #                                  copy is only mounted and the port closes when WebAppMgr starts again by itself
 # Off while D/devtools-open exists (the manager's Security switch, helper/security.js); devtools-undo.sh removes the mount.
 # Each step is written to /tmp/cleanyourtv-boot.log, which Share log includes.
-# The paths can be pointed elsewhere for the tests (tools/test/scripts.test.js); on the TV none of these variables is set.
+# The paths can be pointed elsewhere for the tests (tools/test/scripts-boot.test.js); on the TV none of these variables is set.
 export PATH=${CYTV_TEST_BIN:+$CYTV_TEST_BIN:}/usr/bin:/usr/sbin:/bin:/sbin:$PATH
 L=${CYTV_DIR:-/media/developer/cleanyourtv}
 S=${CYTV_WAM_SCRIPT:-/etc/systemd/system/scripts/webapp-mgr.sh}

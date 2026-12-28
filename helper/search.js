@@ -1,16 +1,16 @@
 // Search on Home ("where to watch"): a title typed (or said into the TV's keyboard) is looked up first in what this TV already has,
 // without the words leaving the TV. Two sources, both local:
-// - the titles in the rows the service last read for Continue watching (watch.js rows(): ShowsApp, Plex, Stremio, Disney+, the rows
+// - the titles in the rows the service last read for Continue watching (watch.js rows(): the add-ons', Stremio, Disney+, the rows
 //   Netflix and Prime Video write themselves, LG's picks only while they are on), with the same switches and removed cards as Home;
 //   no new read of them is made for a search. Each hit opens the way its card opens (its app and launch parameters);
 // - the installed apps that open their own search with words (appinfo inAppSearchParams, as the app manager lists it: YouTube and
 //   YouTube TV '{ "contentTarget" : "q=$SEARCH_KEYWORD"}'), opened with the words in place of $SEARCH_KEYWORD.
-// When no app has the title, ShowsApp, Plex and Stremio are offered, opened as they are (searching their libraries comes later).
+// When no app has the title, the apps of the add-ons that answer Where to watch, and Stremio, are offered, opened as they are.
 // Nothing is asked of any server for these: no search service, not LG's, not the streaming services'.
 //   GET /api/search?q=<words>  {q, groups: [{id: 'have'|'search'|'try', items: [{key, app, appTitle, title?, sub?, source?,
 //                              launch: {id, params}}]}]}  (only the groups with items; an empty search has none)
-// Where to watch, any title (where.js, D-20261029-9): the words are sent to the services the owner uses (Plex's catalogue with the
-// linked account, Disney+'s search when linked, Stremio's public catalogue, the linked Plex server, ShowsApp on the TV), unless
+// Where to watch, any title (where.js, D-20261029-9): the words are sent to the services the owner uses (the add-ons that answer it,
+// Plex among them, Disney+'s search when linked, Stremio's public catalogue), unless
 // Customize > Search > "Ask services where a title is" is off:
 //   GET /api/search/where?q=<words>  {q, on, groups: [{id: 'where', items: [{key, title, year, kind, offers: [...]}]}]}
 const web = require('./web'),
@@ -19,14 +19,9 @@ const web = require('./web'),
 const MAX_Q = 100, // the words, at most
   MAX_HITS = 12,
   KEYWORD = '$SEARCH_KEYWORD';
-// the apps a source's cards open in (Plex's in PLX when only that is installed), and the libraries offered when no app has the title
-const SOURCE_APPS = {
-    showsapp: ['com.example.showsapp'],
-    plex: ['cdp-30', 'com.beb.plxnative'],
-    stremio: ['io.strem.tv'],
-    disney: ['com.disney.disneyplus-prod'],
-  },
-  TRY = ['showsapp', 'plex', 'stremio'];
+// the apps the cards of the sources built in open in; an add-on's are in its manifest
+const BUILT_IN = { stremio: ['io.strem.tv'], disney: ['com.disney.disneyplus-prod'] },
+  TRY = ['stremio'];
 // searches the apps take in their own code without declaring them in appinfo.json (inAppSearchParams), each seen opening the app's own
 // search with the words on a TV (2026-10-30; docs/development/app-deeplinks.md, DECISIONS.md D-20261029-14). The apps are
 // never changed: only what they already read is sent.
@@ -106,7 +101,7 @@ function create(ctx) {
     const gone = Array.isArray(wc.hide) ? wc.hide : [];
     return watch.known().filter(it => {
       if (!it || !it.launch || typeof it.launch.id !== 'string' || gone.indexOf(it.group) >= 0) return false;
-      if (it.source === 'showsapp' && wc.tm === false) return false;
+      if (Array.isArray(wc.off) && wc.off.indexOf(it.source) >= 0) return false;
       if (it.source === 'lg' && (wc.lg === false || (it.pick && wc.lgPicks === false) || gone.indexOf('app:' + it.app) >= 0)) return false;
       return true;
     });
@@ -119,10 +114,17 @@ function create(ctx) {
     const byId = {};
     for (const a of list) byId[a.id] = a;
     const gone = (config.get().watch || {}).hide || [];
-    // the app a card opens in: its own (LG's rows, ShowsApp, Disney+), else the other app of its source (PLX for Plex)
+    const given = what => {
+      const a = ctx.feature('addons');
+      return a && a.providers ? a.providers(what) : [];
+    };
+    const sourceApps = Object.assign({}, BUILT_IN),
+      tryApps = given('where').map(p => p.id);
+    for (const p of given('watch').concat(given('where'))) sourceApps[p.id] = p.apps;
+    // the app a card opens in: its own, else the other app of its source (PLX for Plex)
     const appFor = it => {
       if (byId[it.launch.id]) return it.launch.id;
-      return (SOURCE_APPS[it.source] || []).filter(id => byId[id])[0] || '';
+      return (sourceApps[it.source] || []).filter(id => byId[id])[0] || '';
     };
     const seen = {},
       hits = [];
@@ -157,8 +159,8 @@ function create(ctx) {
         inApp.push({ key: 'search-' + id, app: id, appTitle: byId[id].title, launch: { id, params: KNOWN_SEARCH[id](words) } });
     const tryIn = [];
     if (!have.length)
-      for (const src of TRY) {
-        const id = SOURCE_APPS[src].filter(x => byId[x])[0];
+      for (const src of tryApps.concat(TRY)) {
+        const id = sourceApps[src].filter(x => byId[x])[0];
         if (id && !inApp.some(x => x.app === id))
           tryIn.push({ key: 'try-' + id, app: id, appTitle: byId[id].title, launch: { id, params: {} } });
       }

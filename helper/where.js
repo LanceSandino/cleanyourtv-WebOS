@@ -1,32 +1,26 @@
 // Where to watch (search.js, GET /api/search/where?q=): where any film or show can be watched, also one that is not on Home, asked of
 // the services the owner uses (D-20261029-9). On unless Customize > Search > "Ask services where a title is" is off (search.where
 // false); then nothing is asked and the search stays on the TV. The words typed go to:
-// - Plex's catalogue (Plex Discover, with the linked Plex account: plex.js discover and availability), which says which services
-//   have a title in this TV's country (LG's service country, from the TV's settings) and how: subscription, free, rent or buy. Its
-//   links are affiliate trackers: only the service's own link inside them is used (deeplinks.unwrap), they are never opened;
+// - the running add-ons that answer such questions (addons.js providers('where')): Plex (its catalogue says which services have a title
+//   in this TV's country, and the linked server's own library), and what the owner installed. An installed add-on is asked only while
+//   one of its apps is on the TV. Links from a catalogue are never opened, only read (deeplinks.js);
 // - Disney+'s own search, when Disney+ is linked (disney.js search), for the exact Disney+ page;
-// - Stremio's public catalogue (Cinemeta, no account), when Stremio is installed;
-// - the linked Plex server's own search (your library), and ShowsApp on the TV (127.0.0.1:9000), when installed.
+// - Stremio's public catalogue (Cinemeta, no account), when Stremio is installed.
 // No device id is sent, and no address is followed. Each title then lists its services: the apps on this TV first (they open at the
 // title where a link format is known, else as they are: deeplinks.js), subscription and free before rent and buy; services that are not
 // installed are named with their offer. What the services answered is kept 10 minutes in memory per words and country.
 //   find(words, installed)  {titles: [{key, title, year, kind, offers: [{key, provider, name, offer, price, currency, app?, appTitle?,
 //                           launch?: {id, params}, exact?}]}]}
-const fetch = require('./fetch'),
-  deeplinks = require('./deeplinks'),
-  { filmPlay } = require('./watch'),
+const deeplinks = require('./deeplinks'),
   { norm, match } = require('./titles');
 
-const SHOWSAPP = process.env.CYTV_SHOWSAPP || 'http://127.0.0.1:9000', // another address only for the tests
-  SHOWSAPP_APP = 'com.example.showsapp',
-  STREMIO_APP = 'io.strem.tv',
-  PLEX_APPS = ['cdp-30', 'com.beb.plxnative'],
+const STREMIO_APP = 'io.strem.tv',
   CACHE_MS = 10 * 60 * 1000,
   CACHE_MAX = 40,
   COUNTRY_MS = 60 * 60 * 1000,
   MAX_TITLES = 6,
   MAX_OFFERS = 8,
-  AVAILABILITY_OF = 4, // Plex's first titles whose services are asked
+  SOURCE_MS = 10 * 1000, // an add-on that takes longer is left out
   MIN_SCORE = 65; // a title that matches the words at least this well (titles.js)
 // how an offer ranks after "installed first": a subscription or free before your own library and a catalogue, before rent and buy
 const RANK = { subscription: 0, free: 1, library: 2, catalogue: 3, rent: 4, buy: 5, other: 6 };
@@ -49,40 +43,68 @@ function create(ctx) {
     countryAt = Date.now();
     return country;
   }
-  // ShowsApp on the TV: its own search (TMDB's titles, and whether its catalogue has each); it answers programs that say so
-  async function showsapp(words) {
-    const r = await fetch.read(SHOWSAPP + '/api/search?q=' + encodeURIComponent(words), {
-      headers: { accept: 'application/json', 'X-App': 'cli' },
-      totalMs: 5000,
-      idleMs: 4000,
-      maxBytes: 1024 * 1024,
-      redirects: 0,
+  // the add-ons that answer (installed ones first), and what one said, checked: titles, each with its offers
+  const providers = () => {
+    const a = ctx.feature && ctx.feature('addons');
+    return a && a.providers ? a.providers('where') : [];
+  };
+  const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+  function offerOf(o, p) {
+    if (!o || !/^[a-z0-9-]{1,60}$/.test(o.provider || '') || RANK[o.offer] === undefined || !str(o.name, 60)) return null;
+    const apps = (Array.isArray(o.apps) ? o.apps : []).filter(id => p.apps.indexOf(id) >= 0),
+      l = o.launch && typeof o.launch === 'object' && o.launch.params && JSON.stringify(o.launch.params).length < 4096 ? o.launch : null;
+    return {
+      provider: o.provider,
+      name: str(o.name, 60),
+      offer: o.offer,
+      price: typeof o.price === 'number' && o.price >= 0 ? o.price : null,
+      currency: /^[A-Z]{3}$/.test(o.currency || '') ? o.currency : '',
+      link: str(o.link, 2048),
+      apps: apps.length ? apps : null, // the add-on's own apps (a library, a catalogue); none: the service's app is looked up
+      launch: apps.length && l ? { params: l.params, exact: l.exact === true } : null,
+    };
+  }
+  function titleOf(t, p) {
+    if (!t || !str(t.title, 200)) return null;
+    const open = t.open && typeof t.open === 'object' && JSON.stringify(t.open).length < 4096 ? t.open.params : null;
+    return {
+      title: str(t.title, 200),
+      year: Number.isInteger(t.year) && t.year >= 1870 && t.year <= 2100 ? t.year : null,
+      kind: t.kind === 'movie' || t.kind === 'series' ? t.kind : '',
+      // it comes from a catalogue of where things are, so it goes before a title only a library names
+      main: t.main === true,
+      open: open && typeof open === 'object' ? { apps: p.apps, params: open } : null, // the title's page in the add-on's own apps
+      offers: (Array.isArray(t.offers) ? t.offers : [])
+        .slice(0, 20)
+        .map(o => offerOf(o, p))
+        .filter(Boolean),
+    };
+  }
+  async function askAddon(p, words, has) {
+    let timer = null;
+    const late = new Promise(resolve => {
+      timer = setTimeout(() => resolve([]), SOURCE_MS);
     });
-    const j = JSON.parse(r.body.toString('utf8'));
-    return ((j && Array.isArray(j.results) && j.results) || [])
-      .filter(x => x && typeof x.title === 'string' && x.title.trim())
-      .slice(0, 12)
-      .map(x => ({
-        title: x.title.trim().slice(0, 200),
-        year: Number.isInteger(x.year) && x.year >= 1870 && x.year <= 2100 ? x.year : null,
-        kind: x.kind === 'movie' ? 'movie' : x.kind === 'series' ? 'series' : '',
-        tmdb: /^tmdb:\d{1,12}$/.test(String(x.id)) ? String(x.id) : '',
-        has: x.in_catalogue === true,
-      }));
+    const said = Promise.resolve().then(() => p.part.search(words, { country: countryCode, installed: has }));
+    const list = await Promise.race([said, late]).catch(() => []);
+    clearTimeout(timer);
+    return (Array.isArray(list) ? list : [])
+      .slice(0, 24)
+      .map(t => titleOf(t, p))
+      .filter(Boolean);
   }
 
   // what the services say for these words, as titles with offers (not yet the apps of this TV); each source on its own: one that
   // fails or is slow leaves the others
-  async function ask(words, q, use, cc) {
+  async function ask(words, q, use, from, has) {
     const svc = (ctx.feature('watch') || {}).services || {};
     const none = () => [];
-    const [px, dn, cm, tm, lib] = await Promise.all([
-      use.plex ? svc.plex.discover(words).catch(none) : [],
+    const [said, dn, cm] = await Promise.all([
+      Promise.all(from.map(p => askAddon(p, words, has))),
       use.disney ? svc.disney.search(words).catch(none) : [],
       use.stremio ? svc.stremio.catalog(words).catch(none) : [],
-      use.showsapp ? showsapp(words).catch(none) : [],
-      use.library ? svc.plex.library(words).catch(none) : [],
     ]);
+    const theirs = /** @type {any[]} */ ([]).concat(...said);
     const titles = [];
     const add = (t, order) => {
       const s = match(t.title, q);
@@ -92,27 +114,25 @@ function create(ctx) {
       titles.push(x);
       return x;
     };
-    // Plex's titles, with where they are
-    const top = px.filter(t => match(t.title, q) >= MIN_SCORE).slice(0, AVAILABILITY_OF);
-    const av = await Promise.all(top.map(t => svc.plex.availability(t.id, cc).catch(none)));
-    top.forEach((t, i) => {
+    // the titles of a catalogue of where things are, with their offers
+    for (const t of theirs.filter(x => x.main)) {
       const x = add(t, 0);
-      if (x && /^[0-9a-f]{24}$/.test(String(t.id))) x.plexId = String(t.id); // Plex's own id: plex://<show|movie>/<id> opens it there
-      if (x)
-        for (const v of av[i])
-          x.offers.push({ provider: v.platform, name: v.name, offer: v.offer, price: v.price, currency: v.currency, link: v.link });
-    });
+      if (!x) continue;
+      x.open = t.open;
+      x.offers = t.offers.slice();
+    }
     // the others join the same title (or bring their own)
     const join = (t, order, offer) => {
       const x = titles.filter(y => sameTitle(y, t))[0] || add(t, order);
       if (!x) return;
       if (!x.year && t.year) x.year = t.year;
       if (!x.kind && t.kind) x.kind = t.kind;
-      x.offers.push(offer);
+      if (!x.open && t.open) x.open = t.open;
+      for (const o of [].concat(offer)) x.offers.push(o);
     };
     for (const d of dn) {
       const page = 'https://www.disneyplus.com/browse/entity-' + d.id;
-      // Plex's Disney+ link names the same page: that title; else the title of the same name
+      // a catalogue's Disney+ link names the same page: that title; else the title of the same name
       const byId = titles.filter(y => y.offers.some(o => o.provider === 'disney-plus' && o.link.indexOf(d.id) >= 0))[0];
       const x = byId || titles.filter(y => sameTitle(y, d))[0];
       if (x) {
@@ -121,8 +141,7 @@ function create(ctx) {
         else x.offers.push({ provider: 'disney-plus', name: 'Disney+', offer: 'subscription', price: null, currency: '', link: page });
       } else join(d, 1, { provider: 'disney-plus', name: 'Disney+', offer: 'subscription', price: null, currency: '', link: page });
     }
-    for (const t of lib) join(t, 2, { provider: 'plex-library', name: 'Plex', offer: 'library' });
-    for (const t of tm) join(t, 3, { provider: 'showsapp', name: 'ShowsApp', offer: t.has ? 'library' : 'catalogue', tmdb: t.tmdb });
+    for (const t of theirs.filter(x => !x.main && x.offers.length)) join(t, 2, t.offers);
     for (const t of cm) join(t, 4, { provider: 'stremio', name: 'Stremio', offer: 'catalogue' });
     return titles
       .filter(t => t.offers.length)
@@ -134,34 +153,24 @@ function create(ctx) {
   function offersOf(t, installed, byId) {
     const best = {};
     for (const o of t.offers) {
-      const ids =
-        o.provider === 'showsapp'
-          ? [SHOWSAPP_APP]
-          : o.provider === 'stremio'
-            ? [STREMIO_APP]
-            : o.provider === 'plex-library'
-              ? PLEX_APPS
-              : deeplinks.appsOf(o.provider, o.name, installed);
+      const ids = o.apps || (o.provider === 'stremio' ? [STREMIO_APP] : deeplinks.appsOf(o.provider, o.name, installed));
       const app = ids.filter(id => byId[id])[0] || '';
       // a library or a catalogue of an app that is not on this TV says nothing about where to watch
       if (!app && (o.offer === 'library' || o.offer === 'catalogue')) continue;
       const out = /** @type {any} */ ({
         key: 'where-' + o.provider + '-' + o.offer,
         provider: o.provider,
-        name: app && o.provider !== 'plex-library' ? byId[app].title : o.name,
+        name: app && !o.apps ? byId[app].title : o.name,
         offer: o.offer,
         price: o.price === undefined ? null : o.price,
         currency: o.currency || '',
       });
       if (app) {
         let l = { params: {}, exact: false };
-        if (o.provider === 'showsapp') {
-          if (t.kind === 'movie') l = { params: { play: filmPlay(t.title, t.year, o.tmdb) }, exact: true };
-        } else if (PLEX_APPS.indexOf(app) >= 0 && t.plexId) {
-          // the title's page in Plex (plex://show/<id>, plex://movie/<id>: what Plex's own code reads); Plex may ask whose profile
-          // first, so the hint still says to find it there
-          l = { params: { contentTarget: 'plex://' + (t.kind === 'series' ? 'show' : 'movie') + '/' + t.plexId }, exact: false };
-        } else if (o.provider !== 'stremio' && o.provider !== 'plex-library') l = deeplinks.launch(app, o.link, t.kind);
+        if (o.launch) l = o.launch;
+        // the title's page in that app, as the add-on opens it; the app may ask whose profile first, so the hint still says to find it
+        else if (t.open && t.open.apps.indexOf(app) >= 0) l = { params: t.open.params, exact: false };
+        else if (!o.apps && o.provider !== 'stremio') l = deeplinks.launch(app, o.link, t.kind);
         out.app = app;
         out.appTitle = byId[app].title;
         out.launch = { id: app, params: l.params };
@@ -174,7 +183,7 @@ function create(ctx) {
     return (
       Object.keys(best)
         .map(k => best[k])
-        // Plex's own order (and whether a service paid to come first) is not used: then by name
+        // a catalogue's own order (and whether a service paid to come first) is not used: then by name
         .sort(
           (a, b) =>
             (b.app ? 1 : 0) - (a.app ? 1 : 0) ||
@@ -194,17 +203,17 @@ function create(ctx) {
     const svc = (ctx.feature('watch') || {}).services || {};
     const linked = s => !!(svc[s] && svc[s].status && svc[s].status().linked);
     const use = {
-      plex: linked('plex') && !!svc.plex.discover,
       disney: linked('disney') && !!svc.disney.search,
       stremio: !!byId[STREMIO_APP] && !!(svc.stremio && svc.stremio.catalog),
-      showsapp: !!byId[SHOWSAPP_APP],
-      library: linked('plex') && !!svc.plex.library && PLEX_APPS.some(id => byId[id]),
     };
-    const cc = use.plex ? await countryCode() : '';
-    const key = q + '|' + cc + '|' + Object.keys(use).filter(k => use[k]);
+    const has = id => !!byId[id];
+    const from = providers().filter(p => typeof p.part.search === 'function' && (p.bundled || p.apps.some(has)));
+    // key(): an add-on's own state that changes its answers (an account linked or not)
+    const state = p => p.id + (typeof p.part.key === 'function' ? ':' + p.part.key(has) : '');
+    const key = q + '|' + Object.keys(use).filter(k => use[k]) + '|' + from.map(state);
     let hit = cache.get(key);
     if (!hit || Date.now() - hit.at > CACHE_MS) {
-      hit = { at: Date.now(), p: ask(words, q, use, cc) };
+      hit = { at: Date.now(), p: ask(words, q, use, from, has) };
       cache.set(key, hit);
       hit.p.catch(() => cache.delete(key));
       while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);

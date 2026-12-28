@@ -153,7 +153,7 @@ function player(o) {
 }
 
 run(async () => {
-  const S = req('sonos');
+  const S = req('addons-bundled/sonos/service');
 
   // ---- what a Sonos sends, read from it
   ok(
@@ -175,7 +175,7 @@ run(async () => {
   );
 
   // ---- read only: the code has no way to change a speaker
-  const src = fs.readFileSync(path.join(root, 'helper', 'sonos.js'), 'utf8');
+  const src = fs.readFileSync(path.join(root, 'helper', 'addons-bundled', 'sonos', 'service.js'), 'utf8');
   ok(
     JSON.stringify(S.READ_ONLY) === '["GetVolume","GetMute"]' && !/\bSet[A-Z]\w*|RampToVolume|SetRelativeVolume|#Set/.test(src),
     'the only speaker actions in the code are GetVolume and GetMute (no Set*, no ramp)'
@@ -345,11 +345,14 @@ run(async () => {
     'the soundbar is followed at the address from the neighbour table: ' + JSON.stringify(son3.status())
   );
   ok(conf.get().sonos.seenAt.port === bar.port, 'and that address is kept');
+  // stop(), as the add-on loader calls it: the work ends, Sonos is not saved as off
+  const before = bar.log.length;
   son3.stop();
-  await until(() => son3.status().state === 'off');
-  await conf.update('test', c => {
-    c.sonos.enabled = true;
-  });
+  ok(
+    son3.status().state === 'off' && son3.eventPort() === 0 && conf.get().sonos.enabled === true,
+    'stop() ends the work and closes the event port without saving Sonos as off'
+  );
+  ok(await until(() => bar.log.slice(before).some(x => x.method === 'UNSUBSCRIBE')), 'and unsubscribes from the speaker');
 
   // ---- a soundbar that misses a search is looked for again, never swapped for the only other speaker that answered (2026-11-13)
   await call(son, '/api/sonos/set', 'POST', { enabled: false });
@@ -880,11 +883,33 @@ run(async () => {
     'a TV where it was not tried: nothing is written'
   );
   prof = { lgVolumeBar: 'configd' };
-  const gone = req('lgvolume').create(ctx2, { dir: path.join(tmp, 'no-such-layer'), record });
+  const gone = req('addons-bundled/sonos/lgvolume').create(ctx2, { dir: path.join(tmp, 'no-such-layer'), record });
   ok(
     !gone.supported() && (await gone.hide()) === false && !fs.existsSync(path.join(tmp, 'no-such-layer')),
     'without the layer folder: nothing, and the folder is not made'
   );
+  son2.set({ enabled: true });
+  ok(await until(() => lgText() !== null), 'on again: hidden');
+  await son2.stop();
+  ok(
+    (await until(() => lgText() === null)) && ctx2.config.get().sonos.enabled === true,
+    "stop() gives LG's bar back and leaves the setting on"
+  );
+  await sleep(150);
+  ok(lgText() === null, 'and it is not hidden again afterwards');
+  // the add-on off at a start: the bar an earlier run hid is given back
+  const lgOpts = { dir: layer, record };
+  await req('addons-bundled/sonos/lgvolume').create(ctx2, lgOpts).hide();
+  const left = lgText() !== null;
+  await S.tidy(ctx2, lgOpts);
+  ok(left && lgText() === null, "tidy() (the add-on is off) gives back LG's bar hidden by an earlier run");
+  let why = '';
+  try {
+    S.create({ config: ctx2.config, luna: ctx2.luna, feature: () => null });
+  } catch (e) {
+    why = e.message;
+  }
+  ok(/picture notifications/.test(why), 'without picture notifications the add-on does not start, and says why');
   son2.set({ enabled: false });
   await sleep(100);
   const lgUris = {};

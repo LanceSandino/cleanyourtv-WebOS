@@ -6,6 +6,7 @@ var TH0 = {
     gt: 350,
     viewH: 780,
     dockN: 4,
+    dockMax: 4,
     overlay: false,
     push: null,
     overlayH: 510,
@@ -40,6 +41,17 @@ var TH0 = {
     'data-dateabove',
     'data-bigclock',
   ];
+/* how many dock tiles of this theme fit side by side, with its margin (or 40 px) kept on both sides; never fewer than the theme shows */
+function dockMax(t) {
+  var px = function (k, d) {
+      var n = parseFloat(t.vars[k]);
+      return isNaN(n) ? d : n;
+    },
+    gap = px('--dock-gap', 32),
+    side = /px$/.test(t.vars['--dock-l']) ? px('--dock-l', 40) : /px$/.test(t.vars['--dock-r']) ? px('--dock-r', 40) : 40,
+    room = 1920 - 2 * Math.max(40, side) - 2 * px('--dock-pad', 0) + gap;
+  return Math.max(t.dockN || 4, Math.min(8, Math.floor(room / (px('--dock-w', 408) + gap))));
+}
 function applyTheme(t) {
   var st = document.documentElement.style,
     b = document.body,
@@ -97,6 +109,7 @@ function applyTheme(t) {
     gt: t.gt || 350,
     viewH: t.viewH || 780,
     dockN: t.dockN || 4,
+    dockMax: dockMax(t),
     overlay: !!t.overlay,
     push: t.push || null,
     overlayH: t.overlayH || 510,

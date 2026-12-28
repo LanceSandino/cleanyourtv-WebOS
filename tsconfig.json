@@ -9,5 +9,5 @@
     "moduleResolution": "node",
     "types": ["node"]
   },
-  "include": ["helper/*.js"]
+  "include": ["helper/*.js", "helper/addons-bundled/**/*.js"]
 }

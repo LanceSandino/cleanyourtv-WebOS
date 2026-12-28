@@ -1,4 +1,4 @@
-// The photo feed for the screensaver (photofeed.js) against a stand-in for a server's photo feed (photo-server's, for one) over HTTPS, with a
+// The photo feed for the screensaver (photofeed.js) against a stand-in for a server's photo feed over HTTPS, with a
 // certificate authority of its own made for this test (openssl): the setup code, the pinned certificate, the token, one photo at a
 // time into a small cache, the shuffled order, hidden photos leaving the TV, the server away, and the launcher never seeing the token.
 const fs = require('fs'),
@@ -101,7 +101,7 @@ run(async () => {
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const url = 'https://127.0.0.1:' + srv.address().port;
 
-  const fam = req('photofeed');
+  const fam = req('addons-bundled/photofeed/service');
   ok(
     fam.parseCode('hello').error && fam.parseCode(code({ u: 'http://x', t: TOKEN })).error,
     'a code that is not one, or plain http, is refused'
@@ -387,9 +387,49 @@ run(async () => {
       live.forEach(t => realClear(t));
     }
   }
+  // stop(), as the add-on loader calls it: the timers end; the setup code and the list stay
+  {
+    const realSet = setInterval,
+      realClear = clearInterval,
+      realLater = setTimeout,
+      realUnlater = clearTimeout,
+      live = new Set();
+    global.setInterval = (fn, ms) => {
+      const t = realSet(fn, ms);
+      if (ms === 3600 * 1000) live.add(t);
+      return t;
+    };
+    global.clearInterval = t => (live.delete(t), realClear(t));
+    global.setTimeout = (fn, ms) => {
+      const t = realLater(fn, ms);
+      if (ms === 20000) live.add(t);
+      return t;
+    };
+    global.clearTimeout = t => (live.delete(t), realUnlater(t));
+    try {
+      const cfgS = memoryConfig({});
+      await fam.create({ config: cfgS, feature: () => null }).setup(code({ u: url, t: TOKEN, ca: k.ca }));
+      live.clear();
+      const kept = JSON.stringify(cfgS.get().photoFeed);
+      const one = fam.create({ config: cfgS, feature: () => null });
+      one.start();
+      const running = live.size;
+      one.stop();
+      ok(
+        running >= 1 && live.size === 0 && JSON.stringify(cfgS.get().photoFeed) === kept && one.count() > 0,
+        'stop() ends the timers and keeps the feed set up with its photos (' + running + ' before)'
+      );
+    } finally {
+      global.setInterval = realSet;
+      global.clearInterval = realClear;
+      global.setTimeout = realLater;
+      global.clearTimeout = realUnlater;
+      live.forEach(t => (realClear(t), realUnlater(t)));
+    }
+  }
   srv.close();
   // a day the photos were added that many share is the day they were brought in together (a server that sends only createdAt, a
-  // PhotoFrame import: many photos said the same day on a TV): not shown; a day taken always is, and an added day few share
+  // an import: many photos said the same day on a TV): not shown; a day taken always is, and an added day few share
   {
     const list = Array.from({ length: 30 }, (_, i) => ({ id: 'imp' + i, createdAt: '2026-10-03T10:00:00Z' }));
     list.push({ id: 'taken', createdAt: '2026-10-03T10:00:00Z', takenAt: '2019-07-04T12:00:00Z' });

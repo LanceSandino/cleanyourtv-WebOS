@@ -1,13 +1,13 @@
-// Search on Home (search.js, GET /api/search?q=): the words are matched against the titles of the rows Home already has (ShowsApp
-// on the TV, the rows Netflix writes itself, LG's picks only while they are on), with the same switches and removed cards as Home,
+// Search on Home (search.js, GET /api/search?q=): the words are matched against the titles of the rows Home already has (an
+// add-on's, the rows Netflix writes itself, LG's picks only while they are on), with the same switches and removed cards as Home,
 // and each hit opens the way its card opens; the apps that open their own search with words (YouTube's inAppSearchParams) get the
-// words; when no app has the title, ShowsApp, Plex (or PLX) and Stremio are offered. A search reads nothing anew and calls no
-// address at all: the ShowsApp and Plex stand-ins here (on this machine) answer only Home's read of the rows before the searches.
+// words; when no app has the title, the add-ons' apps, Plex (or PLX) and Stremio are offered. A search reads nothing anew and calls no
+// address at all: the stand-ins here (on this machine) answer only Home's read of the rows before the searches.
 const http = require('http'),
   https = require('https'),
   net = require('net'),
   tls = require('tls');
-const { ok, call, req, run, memoryConfig, serve } = require('./lib');
+const { ok, call, req, run, memoryConfig, addonsFor, serve } = require('./lib');
 
 run(async () => {
   const S = req('search');
@@ -68,22 +68,30 @@ run(async () => {
     'no search without $SEARCH_KEYWORD, or from something that is not an object (or too long)'
   );
 
-  // ---- the route, with the service's own apps.js and watch.js; the TV's luna and ShowsApp are stood in for
-  const tmServer = await serve((q, r) => {
-    r.setHeader('content-type', 'application/json');
-    if (q.url === '/api/next')
-      return r.end(
-        JSON.stringify({
-          continue: [
-            { show: 'The Far Orbit', kind: 'series', resume: { season: 2, episode: 3, title: 'Static', percent: 40 }, next: null },
-            { show: 'Sandworld', kind: 'movie', tmdb_id: 'tmdb:4242', year: 2021, resume: { percent: 30 }, next: null },
-          ],
-        })
-      );
-    r.statusCode = 404;
-    r.end('{}');
-  });
-  process.env.CYTV_SHOWSAPP = tmServer.url;
+  // ---- the route, with the service's own apps.js and watch.js; the TV's luna and an installed add-on are stood in for
+  let showsAsked = 0;
+  const shows = {
+    id: 'shows',
+    title: 'My Shows',
+    apps: ['com.example.shows'],
+    where: { search: async () => [] },
+    watch: {
+      items: async () => {
+        showsAsked++;
+        const card = (title, sub, play) => ({
+          key: title,
+          group: 'shows:' + title,
+          title,
+          sub,
+          launch: { id: 'com.example.shows', params: { play } },
+        });
+        return [
+          card('The Far Orbit', 'S2 E3 · Static', { show: 'The Far Orbit', season: 2, episode: 3 }),
+          card('Sandworld', '', { film: 'Sandworld', year: 2021 }),
+        ];
+      },
+    },
+  };
   const content = (title, category, contentId, target) => ({
     type: 'content',
     titleText: title,
@@ -105,7 +113,7 @@ run(async () => {
             inAppVoiceIntent: '{"intent":"$INTENT"}',
             deeplinkingParams: '{"contentTarget":"$CONTENTID"}',
           },
-          { id: 'com.example.showsapp', title: 'ShowsApp' },
+          { id: 'com.example.shows', title: 'My Shows' },
           { id: 'com.disney.disneyplus-prod', title: 'Disney+' },
           { id: 'com.beb.plxnative', title: 'PLX' },
           { id: 'io.strem.tv', title: 'Stremio', deeplinkingParams: '{"contentTarget":"stremio"}' },
@@ -165,6 +173,7 @@ run(async () => {
   const features = {};
   const ctx = { config, luna, feature: name => features[name] || null };
   features.apps = req('apps').create(ctx);
+  features.addons = addonsFor(ctx, ['plex'], [shows]);
   features.watch = req('watch').create(ctx);
   const search = S.create(ctx);
   ok(
@@ -178,8 +187,8 @@ run(async () => {
   const cold = await ask('the far orbit');
   ok(
     groupsOf(cold) ===
-      'search:youtube.leanback.v4|youtube.leanback.ytv.v1|com.disney.disneyplus-prod try:com.example.showsapp|com.beb.plxnative|io.strem.tv',
-    'before Home read its rows: no hit; YouTube and YouTube TV search (not the hidden app nor an invisible one); then ShowsApp, PLX (for Plex) and Stremio (' +
+      'search:youtube.leanback.v4|youtube.leanback.ytv.v1|com.disney.disneyplus-prod try:com.example.shows|com.beb.plxnative|io.strem.tv',
+    'before Home read its rows: no hit; YouTube and YouTube TV search (not the hidden app nor an invisible one); then the installed add-on, PLX (for Plex) and Stremio (' +
       groupsOf(cold) +
       ')'
   );
@@ -197,8 +206,9 @@ run(async () => {
 
   // Home reads its rows (as it does when it is shown): from here on every search makes no call at all
   await call(features.watch, '/api/watch/rows');
-  // and its cache is dropped (as a link or unlink does): a search that read the rows again would ask ShowsApp now
+  // and its cache is dropped (as a link or unlink does): a search that read the rows again would ask the add-on now
   await call(features.watch, '/api/watch/unlink', 'POST', { service: 'stremio' });
+  const readBefore = showsAsked;
   let outside = 0;
   const calls = [];
   const spy = (mod, name) => {
@@ -226,17 +236,16 @@ run(async () => {
   const ex = await ask('the far orbit');
   ok(
     ex.q === 'the far orbit' &&
-      groupsOf(ex) ===
-        'have:com.example.showsapp/The Far Orbit search:youtube.leanback.v4|youtube.leanback.ytv.v1|com.disney.disneyplus-prod',
+      groupsOf(ex) === 'have:com.example.shows/The Far Orbit search:youtube.leanback.v4|youtube.leanback.ytv.v1|com.disney.disneyplus-prod',
     'a title in the rows: "In your apps" first, then the apps\' own search; the libraries only when no app has it (' + groupsOf(ex) + ')'
   );
   const hit = ex.groups[0].items[0];
   ok(
-    hit.appTitle === 'ShowsApp' &&
+    hit.appTitle === 'My Shows' &&
       hit.sub === 'S2 E3 · Static' &&
-      hit.source === 'showsapp' &&
-      JSON.stringify(hit.launch) === '{"id":"com.example.showsapp","params":{"play":{"show":"The Far Orbit","season":2,"episode":3}}}',
-    'the hit opens the way its card opens: ShowsApp at that episode (' + JSON.stringify(hit) + ')'
+      hit.source === 'shows' &&
+      JSON.stringify(hit.launch) === '{"id":"com.example.shows","params":{"play":{"show":"The Far Orbit","season":2,"episode":3}}}',
+    'the hit opens the way its card opens: at that episode (' + JSON.stringify(hit) + ')'
   );
   ok(
     groupsOf(await ask('FAR ORBIT!!')) === groupsOf(ex) && groupsOf(await ask('  far orbit ')) === groupsOf(ex),
@@ -258,8 +267,8 @@ run(async () => {
   ok(
     film[0].id === 'have' &&
       film[0].items[0].title === 'Sandworld' &&
-      JSON.stringify(film[0].items[0].launch.params) === '{"play":{"film":"Sandworld","year":2021,"tmdb_id":"tmdb:4242"}}',
-    'a film in ShowsApp opens that film'
+      JSON.stringify(film[0].items[0].launch.params) === '{"play":{"film":"Sandworld","year":2021}}',
+    'a film opens that film'
   );
   const many = (await ask('c')).groups[0].items.map(i => i.title);
   ok(many.join() === 'The Crown,Cat videos for cats', 'a first letter lists every title that begins so (' + many.join() + ')');
@@ -271,7 +280,7 @@ run(async () => {
   );
   ok(
     groupsOf(await ask('nothing like this')) ===
-      'search:youtube.leanback.v4|youtube.leanback.ytv.v1|com.disney.disneyplus-prod try:com.example.showsapp|com.beb.plxnative|io.strem.tv',
+      'search:youtube.leanback.v4|youtube.leanback.ytv.v1|com.disney.disneyplus-prod try:com.example.shows|com.beb.plxnative|io.strem.tv',
     "no app has it: the apps' own search and the libraries"
   );
   ok(
@@ -301,11 +310,11 @@ run(async () => {
     "LG's picks off: LG's pick is not found, the app's own row still is"
   );
   ok((await as({ on: true, lg: false }, 'crown')) === '', "LG's rows off: neither");
-  ok((await as({ on: true, tm: false }, 'far orbit')) === '', "ShowsApp's row off: not from ShowsApp");
-  ok((await as({ on: true, hide: ['tm:The Far Orbit'] }, 'far orbit')) === '', 'a show removed from its row is not found');
+  ok((await as({ on: true, off: ['shows'] }, 'far orbit')) === '', "an add-on's cards switched off: nothing from it");
+  ok((await as({ on: true, hide: ['shows:The Far Orbit'] }, 'far orbit')) === '', 'a show removed from its row is not found');
   ok(
     (await as({ on: true, hide: ['app:netflix'] }, 'crown')) === '' &&
-      (await as({ on: true, hide: ['app:com.example.showsapp'] }, 'far orbit')) === '',
+      (await as({ on: true, hide: ['app:com.example.shows'] }, 'far orbit')) === '',
     "an app's row hidden: not from that app"
   );
   ok((await as({ on: false }, 'far orbit')) === '', 'Continue watching off: nothing from the rows');
@@ -317,11 +326,14 @@ run(async () => {
   });
   ok(
     groupsOf(await ask('nothing like this')) ===
-      'search:youtube.leanback.v4|com.disney.disneyplus-prod try:com.example.showsapp|com.beb.plxnative',
+      'search:youtube.leanback.v4|com.disney.disneyplus-prod try:com.example.shows|com.beb.plxnative',
     'an app hidden on Home is not offered'
   );
 
-  ok(!outside, 'the searches called no address: no request, no connection (' + calls.join() + ')');
+  ok(
+    !outside && showsAsked === readBefore,
+    'the searches called no address and read no rows: no request, no connection (' + calls.join() + ')'
+  );
   ok(
     lunaAsked.every(u => /applicationManager\/listApps$/.test(u)),
     "on the TV only the app manager's list of apps was asked (" + lunaAsked.filter((u, i, a) => a.indexOf(u) === i).join() + ')'
@@ -349,19 +361,19 @@ run(async () => {
     { key: 'plex-1', group: 'plex:1', source: 'plex', title: 'Film B', sub: '2001', launch: { id: 'cdp-30', params: {} } },
     { key: 'plex-2', group: 'plex:1', source: 'plex', title: 'Film B', sub: 'again', launch: { id: 'cdp-30', params: {} } },
     {
-      key: 'tm-x',
-      group: 'tm:Film Bee',
-      source: 'showsapp',
+      key: 'shows-x',
+      group: 'shows:Film Bee',
+      source: 'shows',
       title: 'Film Bee',
       sub: '',
-      launch: { id: 'com.example.showsapp', params: { play: { film: 'Film Bee' } } },
+      launch: { id: 'com.example.shows', params: { play: { film: 'Film Bee' } } },
     },
     { key: 'lg-x', group: 'lg:x:1', app: 'x', source: 'lg', pick: false, title: 'Film B', launch: { id: 'x.app', params: {} } },
   ];
   features.watch = { known: () => known.slice() };
   const fb = (await ask('film b')).groups[0].items;
   ok(
-    fb.map(i => i.key + '>' + i.launch.id).join() === 'have-plex-1>com.beb.plxnative,have-tm-x>com.example.showsapp',
+    fb.map(i => i.key + '>' + i.launch.id).join() === 'have-plex-1>com.beb.plxnative,have-shows-x>com.example.shows',
     "Plex's card opens in PLX; one hit per show; the exact title before a longer one; an app not installed gives none (" +
       fb.map(i => i.key + '>' + i.launch.id).join() +
       ')'
@@ -394,5 +406,4 @@ run(async () => {
       ')'
   );
   srv.close();
-  tmServer.server.close();
 });

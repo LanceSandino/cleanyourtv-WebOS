@@ -41,6 +41,8 @@ cp.spawnSync('rm', ['-rf', tmp]);
 step('formatting (prettier --check)', bin('prettier'), [
   '--check',
   'helper/*.js',
+  // the add-ons that ship in the package, once there is one (a pattern that matches nothing is an error for Prettier)
+  ...(fs.existsSync(path.join(root, 'helper', 'addons-bundled')) ? ['helper/addons-bundled/**/*.js'] : []),
   'tools/**/*.js',
   'app/src/**/*.{js,css}',
   'manager/src/**/*.{js,css}',

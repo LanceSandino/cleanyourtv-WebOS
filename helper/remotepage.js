@@ -137,7 +137,7 @@ function state(ok) {
   $('dot').className = ok ? 'on' : 'off';
   $('tv').textContent = ok ? nowText || t('Connected to the TV') : t('The TV does not answer. Is it on, and the phone on the same Wi-Fi?');
 }
-/* what is on the TV (with every /ping): the app, an input with what is plugged into it, ShowsApp with the show it plays */
+/* what is on the TV (with every /ping): the app, an input with what is plugged into it, what plays in it when an add-on knows */
 var nowText = '', soonT = 0;
 function showNow(n) {
   var s = '';

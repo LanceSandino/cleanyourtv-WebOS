@@ -563,23 +563,24 @@ function appMenu(a) {
             move(1);
           },
         });
-      items.push({
-        label: t('Remove from dock'),
-        stay: true,
-        fn: function () {
-          setDock(
-            di.filter(function (i) {
-              return i !== a.id;
-            })
-          );
-        },
-      });
-    } else if (di.length < TH.dockN)
+      if (di.length > 1)
+        items.push({
+          label: t('Remove from dock'),
+          stay: true,
+          fn: function () {
+            resizeDock(
+              di.filter(function (i) {
+                return i !== a.id;
+              })
+            );
+          },
+        });
+    } else if (di.length < TH.dockMax)
       items.push({
         label: t('Add to dock'),
         stay: true,
         fn: function () {
-          setDock(di.concat(a.id));
+          resizeDock(di.concat(a.id));
         },
       });
     else
@@ -1083,13 +1084,15 @@ function saverMenu() {
               },
             }
           : null,
-        {
-          label: t('Photo feed...'),
-          sub: fam ? t(fam + ' photos') : t('set up on a phone or a computer'),
-          fn: function () {
-            launch('com.cleanyourtv.manager', { open: 'photofeed' }); /* straight to the QR code of the phone page's Photo feed tab */
-          },
-        },
+        cfg.photoFeed && cfg.photoFeed.off /* the photo feed add-on is switched off */
+          ? null
+          : {
+              label: t('Photo feed...'),
+              sub: fam ? t(fam + ' photos') : t('set up on a phone or a computer'),
+              fn: function () {
+                launch('com.cleanyourtv.manager', { open: 'photofeed' }); /* straight to the QR code of the phone page's Photo feed tab */
+              },
+            },
       ].filter(function (it) {
         return it;
       });
@@ -1098,7 +1101,7 @@ function saverMenu() {
     saverPreview
   );
 }
-/* hold OK on a card under an app: open it or the app, remove it (a whole show for ShowsApp), or hide that app's row */
+/* hold OK on a card under an app: open it or the app, remove it (a whole show, when its source keeps it so), or hide that app's row */
 function watchCardMenu(it) {
   var gone = function (g) {
     WATCH.remove(g);
@@ -1124,7 +1127,7 @@ function watchCardMenu(it) {
         : null,
       {
         label: t('Remove from this row'),
-        sub: it.source === 'showsapp' && it.group.indexOf(':film:') < 0 ? t('the whole show') : '',
+        sub: it.whole ? t('the whole show') : '',
         fn: function () {
           gone(it.group);
         },
@@ -1176,7 +1179,6 @@ function searchMenu() {
 function watchMenu() {
   var acc = {},
     timer = 0,
-    NAMES = { plex: 'Plex', stremio: 'Stremio', disney: 'Disney+' },
     build = function () {
       var on = WATCH.on(),
         gone = WATCH.removed().length,
@@ -1198,16 +1200,17 @@ function watchMenu() {
             },
           },
         ];
-      /* ShowsApp's switch only where ShowsApp is installed (its cards open in its app; the service asks it only while it answers) */
-      if (hasApp(SHOWSAPP_APP))
-        items.splice(1, 0, {
-          label: t('ShowsApp'),
-          sub: WATCH.tmOn() ? t('On') : t('Off'),
+      /* the add-ons with cards of their own, each with its switch */
+      WATCH.sources().forEach(function (x, i) {
+        items.splice(1 + i, 0, {
+          label: x.title,
+          sub: WATCH.sourceOn(x.name) ? t('On') : t('Off'),
           stay: true,
           fn: function () {
-            WATCH.setTm(!WATCH.tmOn());
+            WATCH.setSource(x.name, !WATCH.sourceOn(x.name));
           },
         });
+      });
       /* LG's picks (what LG's servers chose for YouTube, Disney+, Apple TV, LG Channels); off keeps the rows the apps wrote themselves
          (Netflix, Prime Video). Then each app's row on its own: YouTube's, for one, is LG's pick of videos */
       if (WATCH.lgOn())
@@ -1238,9 +1241,10 @@ function watchMenu() {
           fn: WATCH.restore,
         });
       items.push({ head: t('Accounts') });
-      ['plex', 'stremio', 'disney'].forEach(function (k) {
+      Object.keys(acc).forEach(function (k) {
         var a = acc[k] || {},
-          n = NAMES[k];
+          src = sourceOf(k),
+          n = src ? src.title : k;
         /* a code shown (also when linking again) */
         if (a.state === 'waiting') {
           items.push({
@@ -1329,7 +1333,7 @@ function watchMenu() {
           /* asked again only while this menu is open and a code waits */
           if (
             shown() &&
-            ['plex', 'stremio', 'disney'].some(function (k) {
+            Object.keys(acc).some(function (k) {
               return acc[k] && acc[k].state === 'waiting';
             })
           )
@@ -1384,18 +1388,51 @@ function dockMenu() {
           },
         };
       });
-    if (di.length < TH.dockN)
+    if (di.length < TH.dockMax)
       items.push({
         label: t('Add an app...'),
         stay: true,
         fn: function () {
           pickApp(t('Add to dock'), di, function (a) {
-            setDock(dockIds().concat(a.id));
+            resizeDock(dockIds().concat(a.id));
             backMenu();
           });
         },
       });
+    items.push({
+      label: t('Number of apps'),
+      sub: cfg.dockN
+        ? cfg.dockN > TH.dockMax
+          ? t('%s (room for %s)').replace('%s', cfg.dockN).replace('%s', TH.dockMax)
+          : String(dockN())
+        : t('Automatic') + ' (' + TH.dockN + ')',
+      stay: true,
+      desc: t('How many apps stand in the dock. The others are in the rows below.'),
+      fn: dockCountMenu,
+    });
     return items;
+  });
+}
+/* how many apps the dock shows: the theme's number, or one that fits the screen at the theme's tile size */
+function dockCountMenu() {
+  openBuilt(t('Number of apps'), function () {
+    var items = [0];
+    for (var n = 1; n <= TH.dockMax; n++) items.push(n);
+    var list = items.map(function (n) {
+      return {
+        label: n ? String(n) : t('Automatic'),
+        sub: (n ? cfg.dockN === n : !cfg.dockN) ? '✓' : n ? '' : t('The theme decides: %s').replace('%s', TH.dockN),
+        stay: true,
+        fn: function () {
+          setDockN(n);
+        },
+      };
+    });
+    /* why the numbers stop, and what became of a chosen number this theme cannot fit */
+    list.push({ note: t('This theme has room for %s').replace('%s', TH.dockMax) });
+    if (cfg.dockN > TH.dockMax)
+      list.push({ note: t('Your number is %s. It is used in a theme with room for it.').replace('%s', cfg.dockN) });
+    return list;
   });
 }
 /* one app in the dock; after a move the menu stays on the same app (now in its new place), so it can be moved again */
@@ -1444,18 +1481,19 @@ function dockSlotMenu(start) {
           move(1);
         },
       });
-    items.push({
-      label: t('Remove from dock'),
-      stay: true,
-      fn: function () {
-        setDock(
-          di.filter(function (x) {
-            return x !== id;
-          })
-        );
-        backMenu();
-      },
-    });
+    if (di.length > 1)
+      items.push({
+        label: t('Remove from dock'),
+        stay: true,
+        fn: function () {
+          resizeDock(
+            di.filter(function (x) {
+              return x !== id;
+            })
+          );
+          backMenu();
+        },
+      });
     return items;
   });
 }

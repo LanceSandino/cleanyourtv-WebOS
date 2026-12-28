@@ -1,4 +1,4 @@
-/* More > Sonos volume on screen (helper/sonos.js): on or off, the speaker (found automatically or chosen from a search), the place
+/* More > Sonos volume on screen (the sonos add-on): on or off, the speaker (found automatically or chosen from a search), the place
    on screen, whether LG's own volume bar is hidden meanwhile, and what it reads now. The speaker is only ever read: nothing here can
    change its volume. */
 var so = null, // the service's /api/sonos/status
@@ -20,18 +20,18 @@ function sonosState(s) {
   if (hdmi && s.volume !== null) return (s.muted ? 'Muted · ' : '') + 'Volume ' + s.volume + hdmi;
   return (s.error || 'No Sonos speaker found') + (hdmi ? " · the remote's volume is read over HDMI" : '');
 }
-/* for the On or Off of its row on the More screen */
+/* for the row on the More screen: shown while the add-on answers (switched off, its paths give 404), with its On or Off */
 function sonosLoad() {
-  api('/api/sonos/status').then(
-    function (s) {
-      so = s;
-      if (view === 'more') {
-        build();
-        draw();
-      }
-    },
-    function () {}
-  );
+  var done = function (s) {
+    so = s;
+    if (view === 'more') {
+      build();
+      draw();
+    }
+  };
+  api('/api/sonos/status').then(done, function () {
+    done(null);
+  });
 }
 function openSonos() {
   api('/api/sonos/status').then(
@@ -143,7 +143,7 @@ function sonosRows() {
       sonosSet({ position: SONOS_PLACES[(SONOS_PLACES.indexOf(place) + 1) % SONOS_PLACES.length].id });
     },
   });
-  /* LG's own bar (helper/lgvolume.js): hidden only while ours is on and the sound goes to the soundbar; webOS 25 only */
+  /* LG's own bar (the sonos add-on's lgvolume.js): hidden only while ours is on and the sound goes to the soundbar; webOS 25 only */
   rows.push({
     label: 'Hide LG\u2019s volume bar',
     sub:

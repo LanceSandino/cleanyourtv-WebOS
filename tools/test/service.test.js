@@ -7,6 +7,21 @@ const fs = require('fs'),
   cp = require('child_process');
 const { root, helper, ok, run } = require('./lib');
 
+// every .js file below a folder (none when it does not exist)
+function bundledJs(dir) {
+  let out = [];
+  let names = [];
+  try {
+    names = fs.readdirSync(dir).sort();
+  } catch (_) {}
+  for (const n of names) {
+    const p = path.join(dir, n);
+    if (fs.statSync(p).isDirectory()) out = out.concat(bundledJs(p));
+    else if (/\.js$/.test(n)) out.push(p);
+  }
+  return out;
+}
+
 run(async () => {
   const files = fs
     .readdirSync(helper)
@@ -18,7 +33,9 @@ run(async () => {
         .readdirSync(path.join(root, 'scripts'))
         .filter(f => /\.js$/.test(f))
         .map(f => path.join(root, 'scripts', f))
-    );
+    )
+    // and the add-ons that ship in the package (helper/addons-bundled/<id>/, addons.js): they run in the service too
+    .concat(bundledJs(path.join(helper, 'addons-bundled')));
   for (const f of files) {
     const r = cp.spawnSync(process.execPath, ['--check', f], { encoding: 'utf8' });
     ok(r.status === 0, 'syntax ' + path.relative(root, f) + (r.status ? '\n' + r.stderr : ''));

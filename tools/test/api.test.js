@@ -81,8 +81,21 @@ fs.writeFileSync(
       options: { debloat: false, inputKey: false, liveTv: true },
       keys: { input: '241', learned: true },
       theme: { id: 'classic' },
-      // a photo feed set up (photofeed.js): the launcher must get whether there are photos, never this token or address
+      // a photo feed set up (the photofeed add-on): the launcher must get whether there are photos, never this token or address
       photoFeed: { url: 'https://127.0.0.1:9', token: 'SECRET-feed-token-0123456789', ca: '' },
+      // an add-on's settings (addons.js): never sent to the launcher
+      addons: { demo: { enabled: true, settings: { key: 'SECRET-addon-key' } } },
+      // a source the owner added (sources.js): its address, token and certificate stay in the service
+      sources: [
+        {
+          key: 's-0123456789ab',
+          name: 'Example',
+          url: 'https://127.0.0.1:9/SECRET-source-path',
+          token: 'SECRET-source-token-0123456789',
+          ca: '',
+          auto: false,
+        },
+      ],
     },
     null,
     2
@@ -285,6 +298,11 @@ const CALLS = [
   ['icon of an app without the file', 'GET', '/icon/youtube.leanback.v4'],
   ['icon of an unknown app', 'GET', '/icon/nope'],
   ['log line', 'GET', '/api/log?m=contract%20test'],
+  // sources (sources.js): nothing is read from the network for these
+  ['sources', 'GET', '/api/sources'],
+  ['add a source: a damaged setup code', 'POST', '/api/sources/add', { code: 'cysrc1.nope' }],
+  ['add a source over plain http', 'POST', '/api/sources/add', { code: 'http://example.com/addons' }],
+  ['install from an unknown source', 'POST', '/api/sources/install', { type: 'program', id: 'example', source: 's-none' }],
   ['unknown route', 'GET', '/nope'],
 ];
 
@@ -379,7 +397,6 @@ const PORT = Number(process.env.CYTV_TEST_PORT) || 38765;
       'live',
       'theme',
       'wallpapers',
-      'photofeed',
       'watch',
       'search',
       'cards',
@@ -387,7 +404,6 @@ const PORT = Number(process.env.CYTV_TEST_PORT) || 38765;
       'inputkey',
       'homekey',
       'notifyapi',
-      'sonos',
       'lgpreload',
       'lgsettings',
       'lgscreensaver',
@@ -398,6 +414,8 @@ const PORT = Number(process.env.CYTV_TEST_PORT) || 38765;
       'apps',
       'running',
       'metrics',
+      'sources',
+      'addons',
     ];
     const okTv = tv.sdk === '10.2.2' && tv.pickerMode === 'overlay' && tv.notifyWindow === 'topui';
     const okSv = JSON.stringify(sv.features) === JSON.stringify(want) && !Object.keys(sv.failed).length;
@@ -412,6 +430,36 @@ const PORT = Number(process.env.CYTV_TEST_PORT) || 38765;
       (okFam ? 'ok   ' : 'FAIL ') + 'api: the launcher gets whether there are photos in the feed, never the feed token or address'
     );
     if (!okFam) failed++;
+    const okAddonCfg = appsBody.indexOf('SECRET-addon-key') < 0;
+    console.log((okAddonCfg ? 'ok   ' : 'FAIL ') + "api: the launcher never gets the add-ons' settings");
+    if (!okAddonCfg) failed++;
+    const src = await request('GET', '/api/sources', undefined, 'null');
+    const srcWeb = await request('GET', '/api/sources', undefined, 'https://evil.example');
+    const okSources =
+      src.status === 200 &&
+      srcWeb.status === 403 &&
+      [appsBody, src.body.toString()].every(t => t.indexOf('SECRET-source') < 0) &&
+      appsBody.indexOf('127.0.0.1:9') < 0;
+    console.log((okSources ? 'ok   ' : 'FAIL ') + "api: a source's address and token are in no reply, and a web page is refused");
+    if (!okSources) failed++;
+    // add-ons (addons.js): those that ship with CleanYourTV run, none is installed here; the same checks as every route (a web page is
+    // refused)
+    const ad = await request('GET', '/api/addons', undefined, 'null');
+    const adWeb = await request('GET', '/api/addons', undefined, 'https://evil.example');
+    let adJ = null;
+    try {
+      adJ = JSON.parse(ad.body.toString());
+    } catch (_) {}
+    const okAd =
+      ad.status === 200 &&
+      !!adJ &&
+      Array.isArray(adJ.addons) &&
+      ['photofeed', 'plex', 'sonos'].every(id => adJ.addons.some(a => a.id === id)) &&
+      adJ.addons.every(a => a.bundled && a.status === 'running') &&
+      adJ.paused === false &&
+      adWeb.status === 403;
+    console.log((okAd ? 'ok   ' : 'FAIL ') + 'api: /api/addons lists the add-ons that ship with it, all running, and refuses a web page');
+    if (!okAd) failed++;
     // Search (search.js, added after 1.6.32): YouTube's own search with the words, nothing else on this TV; the same checks as the
     // other routes (a web page is refused); the launcher's app list does not carry the apps' search parameters
     const sr = await request('GET', '/api/search?q=' + encodeURIComponent('  Cats & dogs  '), undefined, 'null');
@@ -444,7 +492,7 @@ const PORT = Number(process.env.CYTV_TEST_PORT) || 38765;
     const okWeb = srWeb.status === 403 && srWeb.body.indexOf('groups') < 0;
     console.log((okWeb ? 'ok   ' : 'FAIL ') + 'api: /api/search refuses a web page');
     if (!okWeb) failed++;
-    // Where to watch: nothing linked and neither ShowsApp nor Stremio installed here, so no service is asked and nothing is found
+    // Where to watch: nothing linked and Stremio not installed here, so no service is asked and nothing is found
     const wh = await request('GET', '/api/search/where?q=cats', undefined, 'null');
     const okWhere = wh.status === 200 && wh.body.toString() === '{"q":"cats","on":true,"groups":[]}';
     console.log((okWhere ? 'ok   ' : 'FAIL ') + 'api: /api/search/where with nothing linked asks no one: ' + wh.status + ' ' + wh.body);

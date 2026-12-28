@@ -1143,7 +1143,6 @@
             "live",
             "theme",
             "wallpapers",
-            "photofeed",
             "watch",
             "search",
             "cards",
@@ -1151,7 +1150,6 @@
             "inputkey",
             "homekey",
             "notifyapi",
-            "sonos",
             "lgpreload",
             "lgsettings",
             "lgscreensaver",
@@ -1161,10 +1159,12 @@
             "manager",
             "apps",
             "running",
-            "metrics"
+            "metrics",
+            "sources",
+            "addons"
           ]
         },
-        "showsapp": null
+        "programs": []
       },
       "udpReplies": {
         "count": 0,
@@ -1220,6 +1220,55 @@
     "status": 200,
     "type": "application/json"
   },
+  "sources": {
+    "body": {
+      "addedAt": 0,
+      "catalogError": "",
+      "checking": "<time>",
+      "items": [],
+      "last": null,
+      "sources": [
+        {
+          "auto": false,
+          "checkedAt": "<time>",
+          "error": "",
+          "host": "127.0.0.1:9",
+          "key": "s-0123456789ab",
+          "name": "Example",
+          "pinned": false,
+          "tokenHint": "…6789"
+        }
+      ],
+      "working": null
+    },
+    "cors": "null",
+    "status": 200,
+    "type": "application/json"
+  },
+  "add a source: a damaged setup code": {
+    "body": {
+      "error": "The setup code is damaged. Copy it again."
+    },
+    "cors": "null",
+    "status": 400,
+    "type": "application/json"
+  },
+  "add a source over plain http": {
+    "body": {
+      "error": "The source must use https."
+    },
+    "cors": "null",
+    "status": 400,
+    "type": "application/json"
+  },
+  "install from an unknown source": {
+    "body": {
+      "error": "there is no such source"
+    },
+    "cors": "null",
+    "status": 400,
+    "type": "application/json"
+  },
   "unknown route": {
     "body": "",
     "cors": "null",
@@ -1227,6 +1276,14 @@
     "type": ""
   },
   "config.json afterwards": {
+    "addons": {
+      "demo": {
+        "enabled": true,
+        "settings": {
+          "key": "SECRET-addon-key"
+        }
+      }
+    },
     "clock": "24",
     "dock": ["netflix"],
     "hidden": [],
@@ -1246,6 +1303,16 @@
       "url": "https://127.0.0.1:9"
     },
     "sort": "alpha",
+    "sources": [
+      {
+        "auto": false,
+        "ca": "",
+        "key": "s-0123456789ab",
+        "name": "Example",
+        "token": "SECRET-source-token-0123456789",
+        "url": "https://127.0.0.1:9/SECRET-source-path"
+      }
+    ],
     "theme": {
       "id": "classic"
     }

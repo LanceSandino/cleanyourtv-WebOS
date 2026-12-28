@@ -24,7 +24,7 @@ no photos in the library, Home looks as before. The theme **Still** switches the
 
 ## Adding photos
 
-The photos of a [photo feed](screensaver.md#where-the-photos-come-from) (for example the photo server's) are Wallpapers photos
+The photos of a [photo feed](screensaver.md#where-the-photos-come-from) are Wallpapers photos
 too, as soon as the feed is set up: nothing to add here. They are fetched one at a time when shown and do not count towards the
 150 MB below.
 

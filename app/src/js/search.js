@@ -1,14 +1,14 @@
 /* ---------- Search (the top button Search): a title typed with the TV's keyboard, or said into it. First what this TV already has
    (/api/search, helper/search.js; nothing leaves the TV): "In your apps" the titles in the apps' rows (Continue watching), each opened
-   where its card opens; "Search in" the apps that open their own search with the words (YouTube); and when no app has it, ShowsApp,
-   Plex and Stremio to look in. Then, a moment after the typing stops and unless Customize > Search switched it off, "Where to watch"
+   where its card opens; "Search in" the apps that open their own search with the words (YouTube); and when no app has it, the
+   libraries to look in (Plex, Stremio, an add-on's). Then, a moment after the typing stops and unless Customize > Search switched it off, "Where to watch"
    (/api/search/where, helper/where.js: the words go to Plex's catalogue, Disney+, Stremio's catalogue, your Plex server and
-   ShowsApp): one row per title with its services, the apps on this TV as chips (Left and Right choose, OK opens), the others named
+   the installed add-ons): one row per title with its services, the apps on this TV as chips (Left and Right choose, OK opens), the others named
    with their offer. The field has the keys while it has the focus (the TV's keyboard shows); OK or Down goes to the results, Up from
    the first one back to the field; OK opens a result when it is let go; Back from the field goes to the results (the keyboard goes
    away), Back from a result closes. Over Home and its menus, under the screensaver. The field is empty each time it opens and shows the
-   last searches (kept in this page's storage, the last six; OK searches again). "Look in" (ShowsApp, Plex and Stremio opened as they
-   are, which cannot take the words) only when Where to watch is off: Where to watch asks those three itself. ---------- */
+   last searches (kept in this page's storage, the last six; OK searches again). "Look in" (those libraries opened as they are, which
+   cannot take the words) only when Where to watch is off: Where to watch asks them itself. ---------- */
 var SEARCH = (function () {
   var open = false,
     els = null,

@@ -8,6 +8,9 @@ own bar, which has no number to show, is hidden (on webOS 25; see [LG's own volu
 It is **off by default** and it **only reads** the volume. Nothing in it can change the volume, mute or any other setting of the
 speaker.
 
+It ships as a bundled add-on, **Sonos volume**: **More** > **Add-ons** switches it off as a whole (after a restart), and its row
+under **More** goes with it. LG's own volume bar comes back.
+
 ## Switch it on
 
 In the manager app: **More** > **Sonos volume on screen** > **Show the Sonos volume**.
@@ -109,9 +112,9 @@ are written only while the option is on, to the log in RAM, nothing to the TV's 
 
 ## For developers
 
-`helper/hdmivolume.js` runs `native/cec/cytv-cec` (C source beside it; `sh native/build.sh` rebuilds it static for the TV's 32-bit
-ARM in a Debian container and writes `native/SHA256SUMS`, which the tests check) and turns its lines into readings. `helper/sonos.js` holds the search, the subscription and the event port; `notify/app` draws the bar (`kind: "volume"`, launched only
-by the service itself); `helper/lgvolume.js` hides and shows LG's bar, on the TVs `helper/tvprofile.js` allows (`lgVolumeBar`). Service API, on `127.0.0.1:8765`:
+The code is the bundled add-on `helper/addons-bundled/sonos/`. `hdmivolume.js` runs `native/cec/cytv-cec` (C source beside it; `sh native/build.sh` rebuilds it static for the TV's 32-bit
+ARM in a Debian container and writes `native/SHA256SUMS`, which the tests check) and turns its lines into readings. `service.js` holds the search, the subscription and the event port; `notify/app` draws the bar (`kind: "volume"`, launched only
+by the service itself); `lgvolume.js` hides and shows LG's bar, on the TVs `helper/tvprofile.js` allows (`lgVolumeBar`). Service API, on `127.0.0.1:8765`:
 
 | Endpoint                                                     | Purpose                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

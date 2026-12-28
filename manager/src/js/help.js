@@ -42,6 +42,12 @@ var INFO = {
   'Use CleanYourTV as Home':
     'On: the Home button opens this launcher. Off: LG\u2019s own Home. Switching restarts the TV (about a minute); the service keeps running either way.',
 
+  'Plugins':
+    'Add-ons and programs that are installed on their own: some ship with CleanYourTV, others come from this project\u2019s catalog or from sources you add. Each download is checked against what its source lists. Switch them off, update or remove them here.',
+  'Add a source\u2026':
+    'A source is a list of add-ons and programs that someone else publishes. What you install from it runs with full control of the TV, so add only sources of people you trust.',
+  'Automatic updates':
+    'On: new versions of what you installed from this source are installed by themselves, when the program is not in use. Nothing new is ever installed by itself. Off by default.',
   'Network notifications':
     'Lets other devices on your network send picture notifications to this TV with a POST request and a secret token. Off by default.',
   'Accept notifications from the network':

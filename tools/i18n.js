@@ -23,13 +23,8 @@ function pageText() {
       const s = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
       return s.replace(/var I18N = .*;\n/, '');
     })
-      .concat(
-        // the service's phone pages and messages
-        fs
-          .readdirSync(path.join(root, 'helper'))
-          .filter(f => /\.js$/.test(f))
-          .map(f => fs.readFileSync(path.join(root, 'helper', f), 'utf8'))
-      )
+      // the service's phone pages and messages, the bundled add-ons' too
+      .concat(B.scripts('helper').map(f => fs.readFileSync(f, 'utf8')))
       .join('\n')
   );
 }

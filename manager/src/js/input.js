@@ -1,6 +1,7 @@
 document.addEventListener('keydown', function (e) {
   var k = e.keyCode;
   if (view === 'zip' && zipKey(e)) return;
+  if (view === 'srcaddr' && srcKey(e)) return;
   if (k === 38) next(-1);
   else if (k === 40) next(1);
   else if (k === 13) act();

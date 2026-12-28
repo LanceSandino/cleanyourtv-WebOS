@@ -31,7 +31,13 @@ const ctx = {
   config,
   luna,
   profile: tvprofile.create({ luna }),
-  feature: name => loaded.filter(f => f.name === name)[0] || null,
+  // a part of the service, or the running add-on of that id (addons.js); null when there is none, or it is switched off
+  feature: name => {
+    const part = loaded.filter(f => f.name === name)[0];
+    if (part) return part;
+    const addons = loaded.filter(f => f.name === 'addons')[0];
+    return (addons && addons.module && addons.module(name)) || null;
+  },
   // which parts run and which failed to load (TV health)
   parts: () => ({ running: loaded.map(f => f.name), failed: Object.keys(failed) }),
   apiToken,
@@ -60,13 +66,12 @@ const core = {
 };
 loaded.push(core);
 
-// the order matters where one part uses another: voice, the notification port and the Sonos volume show cards through notify
+// the order matters where one part uses another: voice and the notification port show cards through notify
 const notify = load('notify', () => require('./notify').create(ctx));
 if (notify) load('voice', () => require('./voice').create(ctx));
 load('live', () => require('./live').create(ctx));
 load('theme', () => require('./theme').create(ctx));
 load('wallpapers', () => require('./wallpapers').create(ctx));
-load('photofeed', () => require('./photofeed').create(ctx));
 load('watch', () => require('./watch').create(ctx));
 load('search', () => require('./search').create(ctx));
 load('cards', () => require('./cards').create(ctx));
@@ -74,7 +79,6 @@ load('remote', () => require('./remote').create(ctx));
 const inputkey = load('inputkey', () => require('./inputkey').create(ctx));
 load('homekey', () => require('./homekey').create(ctx)); // the Home key while Home is in front, where LG does nothing then (webOS 25)
 if (notify) load('notifyapi', () => require('./notifyapi').create(ctx));
-if (notify) load('sonos', () => require('./sonos').create(ctx));
 load('lgpreload', () => require('./lgpreload').create(ctx));
 load('lgsettings', () => require('./lgsettings').create(ctx));
 load('lgscreensaver', () => require('./lgscreensaver').create(ctx)); // answers LG's screensaver question at once (a late answer is a fault)
@@ -85,6 +89,11 @@ const manager = load('manager', () => require('./manager').create(ctx));
 load('apps', () => require('./apps').create(ctx));
 load('running', () => require('./running').create(ctx));
 load('metrics', () => require('./metrics').create(ctx));
+// lists of add-ons and programs the owner added (sources.js); addons.js reads their add-ons through it
+load('sources', () => require('./sources').create(ctx));
+// add-ons (addons.js: bundled with the package or installed from the catalog), loaded last: a part of the core reaches one through
+// ctx.feature('addons').module(id), and the paths of the core win over the old paths a bundled add-on keeps
+load('addons', () => require('./addons').create(ctx));
 
 require('./server')
   .create({

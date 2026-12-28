@@ -25,18 +25,18 @@
 //                  lost its subscription to SAM (pull request 73): both are restarted there. webOS 25 (SDK 10) keeps eARC, but on an
 //                  OLED65B2RLA (SDK 10.3.2, flutter Home, CRIU) video apps now and then played with a black picture: the media services had
 //                  no foreground app after the restart, and restarting videooutputd and then umediaserver brought picture and sound back
-//                  (issue 122). The owner's 86UR8000 (SDK 10.3.2, flutter Home) showed the same three times (LG's videoMute set as each
+//                  (issue 122). An 86UR8000 (SDK 10.3.2, flutter Home) showed the same three times (LG's videoMute set as each
 //                  app started and never lifted; picturediag.js). That is restarted there too, ARC left alone; other webOS 25 TVs (a C3
 //                  on 10.3.0 among them) were fine without it, so a file after-sam-services in the service folder replaces the list on
 //                  one TV (an empty file: none).
 //                  scripts/after-sam.sh restarts only services that exist and are active.
-//   lgVolumeBar    how LG's own volume bar can be hidden while the Sonos volume shows (helper/lgvolume.js): 'configd' (LG's surface manager
+//   lgVolumeBar    how LG's own volume bar can be hidden while the Sonos volume shows (the sonos add-on's lgvolume.js): 'configd' (LG's surface manager
 //                  follows the configd setting com.webos.surfacemanager.volumeOSD) on webOS 25 (SDK 10), where that was read in LG's files;
 //                  '' elsewhere (the option says it is not available). The service also checks that the runtime layer folder exists.
 //   lgPreload      how LG's app pre-loading can be stopped (helper/lgpreload.js): 'api' (the preload manager's own setPreloadPolicy
 //                  switches one app's pre-loading off until it restarts) on webOS 25 (SDK 10), where that was tried; '' elsewhere.
 //   lgScreensaver  how LG's screensaver question is answered (helper/lgscreensaver.js): 'bus' (the service registers on its own
-//                  connection to LG's bus, through LG's /usr/lib/nodejs/palmbus.js, and answers at once) on webOS 22 (SDK 7; the owner's
+//                  connection to LG's bus, through LG's /usr/lib/nodejs/palmbus.js, and answers at once) on webOS 22 (SDK 7; an
 //                  86UQ8000 has the same module and tvpowerd asks the same question, after 3 minutes without a key) and from webOS 25
 //                  (SDK 10) on, where that was tried; '' on webOS 23 and 24 and when the SDK is unknown: nothing registers and LG shows
 //                  its own screensaver, as before this launcher. A registered client that answers wrong or late is a fault for LG,

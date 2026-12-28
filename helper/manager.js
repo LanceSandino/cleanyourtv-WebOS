@@ -248,6 +248,7 @@ function create(ctx) {
       setTimeout(pair, 60000);
     },
     pairLauncher: updates.pairLauncher,
+    updating: updates.updating,
     check: updates.check,
     status,
     frontendLoaded: updates.frontendLoaded,

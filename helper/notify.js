@@ -1,7 +1,7 @@
 // Notifications with pictures: the TV's own toasts are text-only, so this shows a card in a small transparent window (the notify
 // app) on top of whatever is running. POST /api/notify {title, text, image, seconds, position}
 // The service's own parts also show the voice cards (kind listening, thinking, answer) and the soundbar's volume (kind volume, from
-// sonos.js: a bar beside the card, not instead of it); network senders cannot.
+// the sonos add-on: a bar beside the card, not instead of it); network senders cannot.
 const luna = require('./luna'),
   fetch = require('./fetch'),
   web = require('./web');
@@ -45,7 +45,7 @@ async function show(b, internal) {
       seconds: Math.max(2, Math.min(10, +b.seconds || 3)),
       position: /^(top|bottom)-(left|right)$/.test(b.position) ? b.position : 'top-left',
       stay: Math.max(0, Math.min(1800, Math.round(+b.stay) || 0)), // seconds the empty window stays open afterwards
-      seq: Math.max(0, Math.floor(+b.seq) || 0), // which change this is: the page then asks sonos.js for the next (/api/sonos/wait)
+      seq: Math.max(0, Math.floor(+b.seq) || 0), // which change this is: the page then asks the sonos add-on for the next (/api/sonos/wait)
     });
   const p = {
     title: String(b.title || '').slice(0, 120),

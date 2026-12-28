@@ -10,7 +10,7 @@
 #          done (LG touches /tmp/boot-done about 85 s after the start, as it starts its last daemons); debloat-stop.sh does only
 #          what is missing. The service checks it again later (debloatcheck.js), also after the TV wakes.
 # Disable: touch /media/developer/cleanyourtv/DISABLE-DEBLOAT
-# The paths can be pointed elsewhere for the tests (tools/test/scripts.test.js); on the TV none of these variables is set.
+# The paths can be pointed elsewhere for the tests (tools/test/scripts-boot.test.js); on the TV none of these variables is set.
 L=${CYTV_DIR:-/media/developer/cleanyourtv}
 LOG=${CYTV_BOOT_LOG:-/tmp/cleanyourtv-boot.log}
 EARLY=${CYTV_DEBLOAT_EARLY:-/tmp/cleanyourtv-debloat-early}

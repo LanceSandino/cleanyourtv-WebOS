@@ -23,6 +23,10 @@ body {
   top: 70px;
   width: 640px;
 }
+/* a long name or address breaks rather than running under the list */
+#head {
+  overflow-wrap: break-word;
+}
 #head h1 {
   font-size: 76px;
   font-weight: 700;
@@ -54,6 +58,26 @@ body {
   outline: none;
 }
 #zipin:focus {
+  border-color: var(--ink);
+}
+/* a source's address (plugins.js) */
+#srcbox {
+  display: none;
+  margin-top: 46px;
+}
+#srcin {
+  width: 640px;
+  height: 90px;
+  padding: 0 28px;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  font-size: 32px;
+  font-family: inherit;
+  outline: none;
+}
+#srcin:focus {
   border-color: var(--ink);
 }
 #zipmsg {

@@ -258,6 +258,8 @@ function create(ctx) {
     const strs = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 200) : undefined);
     const out = {};
     if (strs(b.dock)) out.dock = strs(b.dock).slice(0, 8);
+    // how many apps the dock shows (Customize > Dock > Number of apps); not there: the theme's number
+    if (typeof b.dockN === 'number' && b.dockN % 1 === 0 && b.dockN >= 1 && b.dockN <= 8) out.dockN = b.dockN;
     if (strs(b.hidden)) out.hidden = strs(b.hidden);
     if (b.sort === 'usage' || b.sort === 'alpha') out.sort = b.sort;
     if (['auto', '24', '12'].includes(b.clock)) out.clock = b.clock;
@@ -298,7 +300,10 @@ function create(ctx) {
       out.watch = { on: b.watch.on !== false };
       if (b.watch.lg === false) out.watch.lg = false; // LG's rows of the other apps (lgrows.js)
       if (b.watch.lgPicks === false) out.watch.lgPicks = false; // of those, what LG's servers chose (only the apps' own rows then)
-      if (b.watch.tm === false) out.watch.tm = false; // ShowsApp's row
+      // the add-ons whose cards are switched off (addons.js providers)
+      const off = strs(b.watch.off) || [];
+      const ids = off.filter((x, i) => /^[a-z][a-z0-9-]{1,31}$/.test(x) && off.indexOf(x) === i).slice(0, 20);
+      if (ids.length) out.watch.off = ids;
       const hide = (Array.isArray(b.watch.hide) ? b.watch.hide : []).filter(
         (g, i, a) => typeof g === 'string' && /^[a-z]+:[^\u0000-\u001f]{1,160}$/.test(g) && a.indexOf(g) === i
       );
@@ -335,13 +340,16 @@ function create(ctx) {
     delete c.wallpapers; // holds the Immich key; the launcher gets only a stamp that changes with the set of photos
     delete c.photoFeed; // holds the photo feed's token; the launcher gets only whether there are photos
     delete c.watchAccounts; // Plex's and Stremio's keys (plex.js, stremio.js); the launcher gets the cards only
-    delete c.sonos; // the soundbar followed, its address among it (sonos.js); the launcher reads none of it
+    delete c.sonos; // the soundbar followed, its address among it (the sonos add-on); the launcher reads none of it
     delete c.remote; // the hub's link key and the paired phones' key hashes and names (remote.js); the launcher reads none of it
+    delete c.addons; // the settings of add-ons (addons.js), which may hold an address or a key
+    delete c.sources; // the sources' addresses, tokens and certificates (sources.js)
     const theme = ctx.feature('theme'),
       wp = ctx.feature('wallpapers'),
       feed = ctx.feature('photofeed');
     if (wp) c.wallpapers = { stamp: wp.stamp() };
-    if (feed) c.photoFeed = { photos: feed.count() };
+    // off: the photo feed add-on is not running, so the launcher leaves its menu row out
+    c.photoFeed = feed ? { photos: feed.count() } : { photos: 0, off: true };
     return theme ? Object.assign(c, { theme: theme.resolved() }) : c;
   }
 

@@ -23,6 +23,7 @@ function create(opts) {
     for (const f of features()) {
       if (f.paths && f.paths.indexOf(u) >= 0) return f;
       if (f.prefix && u.indexOf(f.prefix) === 0) return f;
+      if (f.match && f.match(u)) return f; // a part whose paths change while it runs (add-ons, and the old paths of bundled ones)
     }
     return null;
   };

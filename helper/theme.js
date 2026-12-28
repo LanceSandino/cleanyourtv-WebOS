@@ -203,7 +203,7 @@ function create(ctx) {
       h = holiday(),
       k = clockOf();
     if (h && h !== c.id) {
-      // over a holiday the clock stands in front as usual: the chosen theme's cut-out of its picture is left out (the owner's choice)
+      // over a holiday the clock stands in front as usual: the chosen theme's cut-out of its picture is left out, on purpose
       const t = normalize(all[h].raw, h, Object.assign({}, all[c.id].v, { 'effects.foreground': '' }));
       if (t) return resolve(withClock(t, k), '');
     }

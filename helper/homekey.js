@@ -1,6 +1,6 @@
 // The Home key while Home is in front, on a webOS where LG does nothing then (tvprofile.js homeKeyWatch: webOS 25 and newer). There LG's
-// window manager sees the key, finds Home already in front ("KEYFILTER_APPLAUNCH ... com.webos.app.home is foreground app", the owner's
-// TV on 2026-11-03) and does not relaunch it, so the launcher never hears of it and an open menu, Search or the photos stayed. webOS 22
+// window manager sees the key, finds Home already in front ("KEYFILTER_APPLAUNCH ... com.webos.app.home is foreground app", a webOS 25
+// TV) and does not relaunch it, so the launcher never hears of it and an open menu, Search or the photos stayed. webOS 22
 // relaunches Home with launchType homeKey itself. The input hook (inputhook.js) logs every remote key LG's input service sends, with its
 // Linux code (KEY_HOME is 773 there, read beside LG's own key names); this part reads what the log gained (a look every 300 ms, from
 // where it was) and, on a Home press while Home is in front, relaunches Home with {launchType: 'homeKey'}, the parameter LG itself

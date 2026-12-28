@@ -1,18 +1,18 @@
 // Where to watch (where.js, GET /api/search/where?q=, D-20261029-9): any title, also one that is not on Home, asked of the services
 // the owner uses: Plex's catalogue with the linked account (where a title is, in the TV's country), Disney+'s own search when linked,
-// Stremio's public catalogue when Stremio is installed, the linked Plex server and ShowsApp on the TV. Every one of them is a
-// stand-in on this machine here. Plex's affiliate links are never asked (only the service's own link inside them is read), no device
+// Stremio's public catalogue when Stremio is installed, the linked Plex server and an installed add-on's library. Every one of them is
+// a stand-in on this machine here. Plex's affiliate links are never asked (only the service's own link inside them is read), no device
 // id is sent, each title lists the apps on this TV first with their deep links, and the switch "Ask services where a title is" off
 // asks nothing at all. Also deeplinks.js: the formats it opens a title with.
 const http = require('http'),
   https = require('https');
-const { ok, call, req, run, memoryConfig, serve } = require('./lib');
+const { ok, call, req, run, memoryConfig, addonsFor, serve } = require('./lib');
 
 const BLUEY = 'fa6973b9-e7cf-49fb-81a2-d4908e4bf694'; // a Disney+ entity id, as Disney's search and Plex's link name it
 const KEY = '5d9c090e705e7a001e6e94d8'; // Plex's id for the show
 
 run(async () => {
-  // ---- the stand-ins: Plex's catalogue, a tracker (never to be asked), Disney+, Cinemeta, the Plex server, ShowsApp
+  // ---- the stand-ins: Plex's catalogue, a tracker (never to be asked), Disney+, Cinemeta, the Plex server
   const seen = []; // [server, method, url, headers]
   const track = name => (q, r) => {
     seen.push([name, q.method, q.url, q.headers]);
@@ -145,28 +145,36 @@ run(async () => {
     r.statusCode = 404;
     r.end('{}');
   });
-  const tm = await serve((q, r) => {
-    track('showsapp')(q, r);
-    if (q.headers['X-App'] !== 'cli' || q.headers.origin) return (r.statusCode = 403), r.end('{}');
-    if (q.url.toLowerCase() === '/api/search?q=bluey')
-      return r.end(
-        JSON.stringify({
-          query: 'bluey',
-          results: [
-            { title: 'Bluey', year: 2018, kind: 'series', id: 'tmdb:82728', in_catalogue: false },
-            { title: 'The Bluey Movie', year: 2027, kind: 'movie', id: 'tmdb:1403836', in_catalogue: true },
-            { title: 'Bluey', year: 1976, kind: 'series', id: 'tmdb:13869', in_catalogue: false },
-          ],
-        })
-      );
-    r.statusCode = 404;
-    r.end('{}');
+  // an add-on the owner installed, with a library of its own (addons.js providers('where'))
+  const film = { play: { film: 'The Bluey Movie', year: 2027 } };
+  const title = (name, year, kind, offer, more) => ({
+    title: name,
+    year,
+    kind,
+    offers: [Object.assign({ provider: 'shows', name: 'My Shows', offer, apps: ['com.example.shows'] }, more)],
   });
+  const shows = {
+    id: 'shows',
+    title: 'My Shows',
+    apps: ['com.example.shows'],
+    where: {
+      search: async words => {
+        seen.push(['shows', 'GET', words, {}]);
+        return [
+          title('Bluey', 2018, 'series', 'catalogue'),
+          title('The Bluey Movie', 2027, 'movie', 'library', { launch: { params: film, exact: true } }),
+          title('Bluey', 1976, 'series', 'catalogue'),
+          title('Bluey Nowhere', 2000, 'movie', 'stolen'), // not an offer there is
+          { title: 'Bluey Nothing', year: 1, kind: 'x', offers: 'none' },
+          null,
+        ];
+      },
+    },
+  };
   process.env.CYTV_PLEX_DISCOVER = plexCatalogue.url;
   process.env.CYTV_DISNEY_API = disneyApi.url;
   process.env.CYTV_DISNEY_WEB = disneyApi.url;
   process.env.CYTV_CINEMETA = cinemeta.url;
-  process.env.CYTV_SHOWSAPP = tm.url;
   // anything asked of an address that is not this machine is a failure of the test itself
   const away = [];
   for (const mod of [http, https])
@@ -268,7 +276,7 @@ run(async () => {
   let installed = [
     { id: 'com.disney.disneyplus-prod', title: 'Disney+' },
     { id: 'netflix', title: 'Netflix' },
-    { id: 'com.example.showsapp', title: 'ShowsApp' },
+    { id: 'com.example.shows', title: 'My Shows' },
     { id: 'io.strem.tv', title: 'Stremio' },
     { id: 'cdp-30', title: 'Plex' },
   ];
@@ -293,6 +301,7 @@ run(async () => {
   const features = {};
   const ctx = { config, luna, feature: name => features[name] || null };
   features.apps = req('apps').create(ctx);
+  features.addons = addonsFor(ctx, ['plex'], [shows]);
   features.watch = req('watch').create(ctx);
   const search = req('search').create(ctx);
   ok(search.paths.indexOf('/api/search/where') >= 0, 'the search part answers /api/search/where');
@@ -308,14 +317,14 @@ run(async () => {
   ok(
     titles.map(t => t.title + ' ' + t.year + ' ' + t.kind).join('|') ===
       'Bluey 2018 series|The Bluey Movie 2027 movie|Bluey Minisodes null |Bluey 1976 series',
-    "the titles that match the words, each once whoever named it: Plex's and Disney+'s the best first, then one only ShowsApp has (" +
+    "the titles that match the words, each once whoever named it: Plex's and Disney+'s the best first, then one only the add-on has (" +
       titles.map(t => t.title + ' ' + t.year + ' ' + t.kind).join('|') +
       ')'
   );
   const offers = show.offers.map(o => o.provider + ':' + o.offer + (o.app ? '>' + o.app : '') + (o.price !== null ? ':' + o.price : ''));
   ok(
     offers.join() ===
-      'disney-plus:subscription>com.disney.disneyplus-prod,netflix:subscription>netflix,plex-library:library>cdp-30,stremio:catalogue>io.strem.tv,showsapp:catalogue>com.example.showsapp,fubotv:subscription,hulu:subscription,apple-itunes:buy:1.99',
+      'disney-plus:subscription>com.disney.disneyplus-prod,netflix:subscription>netflix,plex-library:library>cdp-30,shows:catalogue>com.example.shows,stremio:catalogue>io.strem.tv,fubotv:subscription,hulu:subscription,apple-itunes:buy:1.99',
     "the apps on this TV first, a subscription before a library or a catalogue; then the services not installed, a subscription before buying, the cheapest of each, by name (Plex's sponsored first is not used) (" +
       offers.join() +
       ')'
@@ -333,28 +342,27 @@ run(async () => {
   );
   ok(of('netflix').exact === true && of('netflix').launch.params.contentTarget === 'm=1001&source_type=27', 'Netflix opens the title');
   ok(
-    of('showsapp').exact === false &&
-      JSON.stringify(of('showsapp').launch) === '{"id":"com.example.showsapp","params":{}}' &&
+    of('shows').exact === false &&
+      JSON.stringify(of('shows').launch) === '{"id":"com.example.shows","params":{}}' &&
       of('stremio').exact === false &&
       JSON.stringify(of('stremio').launch) === '{"id":"io.strem.tv","params":{}}',
-    'ShowsApp (a series) and Stremio open as they are'
+    'an app without a page to open, and Stremio, open as they are'
   );
   ok(
     JSON.stringify(of('plex-library').launch) === '{"id":"cdp-30","params":{"contentTarget":"plex://show/' + KEY + '"}}' &&
       of('plex-library').exact === false &&
-      JSON.stringify(r).indexOf('plexId') < 0,
+      JSON.stringify(r).indexOf('"open"') < 0,
     "Plex opens the show's page by Plex's own id (plex://show/<id>); the id is not in the answer"
   );
   ok(
     !of('hulu').app && !of('hulu').launch && of('fubotv').name === 'fuboTV' && of('apple-itunes').currency === '',
     'a service that is not on this TV is only named, with its offer'
   );
-  const film = titles[1] || { offers: [] };
+  const movie = titles[1] || { offers: [] };
   ok(
-    JSON.stringify((film.offers.filter(o => o.provider === 'showsapp')[0] || {}).launch) ===
-      '{"id":"com.example.showsapp","params":{"play":{"film":"The Bluey Movie","year":2027,"tmdb_id":"tmdb:1403836"}}}' &&
-      film.offers[0].offer === 'library',
-    'a film in ShowsApp opens that film (its catalogue has it: in your library)'
+    JSON.stringify((movie.offers.filter(o => o.provider === 'shows')[0] || {}).launch) ===
+      JSON.stringify({ id: 'com.example.shows', params: film }) && movie.offers[0].offer === 'library',
+    'a film in its library opens that film'
   );
   const mini = titles[2] || { offers: [] };
   ok(
@@ -365,8 +373,8 @@ run(async () => {
   );
   ok(!titles.some(t => /Something Else/.test(t.title)), 'a title that does not match the words is left out');
   ok(
-    JSON.stringify(titles[3] && titles[3].offers.map(o => o.provider + ':' + o.offer)) === '["showsapp:catalogue"]',
-    'the other Bluey only ShowsApp has, with ShowsApp'
+    JSON.stringify(titles[3] && titles[3].offers.map(o => o.provider + ':' + o.offer)) === '["shows:catalogue"]',
+    'the other Bluey only the add-on has, with its app; what is not a title or an offer is left out'
   );
 
   // what was sent where
@@ -386,7 +394,7 @@ run(async () => {
       ')'
   );
   const allowed =
-    /^(host|connection|accept|accept-encoding|content-length|x-plex-token|x-plex-client-identifier|x-plex-product|x-plex-device|authorization|x-bamsdk-client-id|x-bamsdk-platform|x-bamsdk-version|x-application-version|x-dss-edge-accept|X-App)$/;
+    /^(host|connection|accept|accept-encoding|content-length|x-plex-token|x-plex-client-identifier|x-plex-product|x-plex-device|authorization|x-bamsdk-client-id|x-bamsdk-platform|x-bamsdk-version|x-application-version|x-dss-edge-accept)$/;
   const extra = seen.map(s => Object.keys(s[3]).filter(h => !allowed.test(h))).reduce((a, b) => a.concat(b), []);
   ok(!extra.length, 'no other header is sent: no device id, no cookie, no user agent (' + extra.join() + ')');
   ok(
@@ -401,7 +409,7 @@ run(async () => {
     to('cinemeta').length === 2 && to('cinemeta').every(s => !s[3].authorization && !s[3]['x-plex-token']),
     "Stremio's catalogue, without any key"
   );
-  ok(to('plexserver').length === 1 && to('showsapp').length === 1, 'the Plex server and ShowsApp, once each');
+  ok(to('plexserver').length === 1 && to('shows').length === 1, 'the Plex server and the add-on, once each');
   ok(
     lunaAsked.some(u => /getSystemSettings .*smartServiceCountryCode2/.test(u)),
     "the TV's country from LG's service country setting"
@@ -413,7 +421,7 @@ run(async () => {
   ok(seen.length === before && JSON.stringify(again.groups) === JSON.stringify(r.groups), 'the same words again are answered from memory');
 
   // not installed, not linked: not asked
-  installed = installed.filter(a => a.id !== 'io.strem.tv' && a.id !== 'com.example.showsapp');
+  installed = installed.filter(a => a.id !== 'io.strem.tv' && a.id !== 'com.example.shows');
   features.apps = req('apps').create(ctx);
   config.update('test', c => {
     delete c.watchAccounts.disney;
@@ -422,11 +430,11 @@ run(async () => {
   const fewer = await where('bluey ');
   ok(fewer.groups.length === 1, 'still answered: ' + JSON.stringify(fewer).slice(0, 120));
   ok(
-    !to('cinemeta').length && !to('showsapp').length && !to('disney').length,
-    'Stremio and ShowsApp not installed, Disney+ not linked: none of them is asked'
+    !to('cinemeta').length && !to('shows').length && !to('disney').length,
+    "Stremio and the add-on's app not installed, Disney+ not linked: none of them is asked"
   );
   ok(
-    fewer.groups[0].items[0].offers.every(o => o.provider !== 'stremio' && o.provider !== 'showsapp'),
+    fewer.groups[0].items[0].offers.every(o => o.provider !== 'stremio' && o.provider !== 'shows'),
     'and a library or catalogue of an app that is not on this TV is not named'
   );
 
@@ -469,5 +477,5 @@ run(async () => {
   );
 
   ok(!away.length, 'nothing was asked of an address off this machine (' + away.join() + ')');
-  for (const s of [trackerSrv, plexCatalogue, disneyApi, cinemeta, plexServer, tm]) s.server.close();
+  for (const s of [trackerSrv, plexCatalogue, disneyApi, cinemeta, plexServer]) s.server.close();
 });

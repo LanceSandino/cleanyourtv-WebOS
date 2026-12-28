@@ -2,11 +2,11 @@
 
 A research note for Search on Home ("Where to watch"): which launch parameters each streaming app on an LG TV accepts to open
 **a title**, and to open **its own search with words**. CleanYourTV only uses what an app already supports; nothing in the apps is
-changed. Collected on 2026-10-29 on the webOS 25 test TV, read-only: the apps' `appinfo.json`, LG's logs of launches made that day,
-the scripts the web apps load (from WebAppMgr's caches, then downloaded from the same public addresses and read, never run), the
-strings of the LG layer inside the native apps, and public sources. Tried on the TV on 2026-10-30: Disney+'s `page=search` and Sling's
-search link open their search with the words (used, `helper/search.js`); Stremio takes nothing; Plex's `plex://show/<id>` reached
-Plex's profile choice (a profile with a PIN), so whether it lands on the title is not seen yet.
+changed. Collected on a webOS 25 test TV, read-only: the apps' `appinfo.json`, LG's logs of launches made by hand, the scripts the web
+apps load (from WebAppMgr's caches, then downloaded from the same public addresses and read, never run), the strings of the LG layer
+inside the native apps, and public sources. Tried on a TV later: Disney+'s `page=search` and Sling's search link open their search
+with the words (used, `helper/search.js`); Stremio takes nothing; Plex's `plex://show/<id>` reached Plex's profile choice, so whether
+it lands on the title is not seen yet.
 
 ## How a launch reaches an app
 
@@ -18,16 +18,16 @@ CleanYourTV opens an app with `luna://com.webos.applicationManager/launch {"id":
   into the app's own launch form.
 - `deeplinkingParams` in `appinfo.json` (`{"contentTarget":"$CONTENTID"}` in almost every app) is only the template LG's Home fills
   in; it says nothing about which values the app understands. `inAppSearchParams` (the app's own search with words) is declared by
-  **YouTube and YouTube TV only** on this TV. `inAppVoiceIntent` (Netflix, Prime Video, YouTube, YouTube TV) is LG's voice template.
+  **YouTube and YouTube TV only** among these apps. `inAppVoiceIntent` (Netflix, Prime Video, YouTube, YouTube TV) is LG's voice template.
 - LG's public documentation does not describe these fields: the [appinfo.json reference](https://webostv.developer.lge.com/develop/references/appinfo-json)
   documents `handlesRelaunch` only, and LG staff on the developer forum say partner material is under NDA
   ([forum thread](https://forum.webostv.developer.lge.com/t/how-to-implement-deep-linking-and-add-content-to-lg-webos-tv/24869)).
   Everything below therefore comes from the apps themselves unless it says otherwise.
 
 **Evidence**, strongest first: **code** (read in the script the app runs on LG, or in the LG layer of a native app), **log** (seen in
-LG's logs from a real launch on the test TV), **row** (the format the app's own row in LG's Home writes; CleanYourTV reads these in
-`helper/lgrows.js`), **public** (documented or reported publicly), **guess**. Only the launches the owner made by hand were observed;
-nothing was launched for this note.
+LG's logs from a real launch on a test TV), **row** (the format the app's own row in LG's Home writes; CleanYourTV reads these in
+`helper/lgrows.js`), **public** (documented or reported publicly), **guess**. Only launches made by hand were observed; nothing was
+launched for this note.
 
 ## Summary
 
@@ -46,9 +46,7 @@ nothing was launched for this note.
 | Apple TV (`com.apple.appletv`) | `https://tv.apple.com/<cc>/<show\|movie>/<name>/umc.cmc.<id>` | unknown | row | as the row writes it |
 | Stremio (`io.strem.tv`) | none: the app reads no launch parameters | none | code (earlier note), log | opens as it is |
 
-Not installed on the test TV, so not covered: PLX (`com.beb.plxnative`), Max, Paramount+, Tubi, Pluto TV, Fubo, Crunchyroll.
-(Paramount+ and Pluto TV left scripts in WebAppMgr's cache from earlier installs; they were not read.) Other installed apps are not
-streaming services for Where to watch: Apple Music, LG Movies & TV (a stub), LG Gaming Portal, a game.
+Not covered: PLX (`com.beb.plxnative`), Max, Paramount+, Tubi, Pluto TV, Fubo, Crunchyroll.
 
 ## YouTube
 
@@ -59,8 +57,8 @@ streaming services for Where to watch: Apple Music, LG Movies & TV (a stub), LG 
 - **Title:** the TV client reads `v` (with `t`, start seconds) to play a video, `list` (with `index`, `v`) for a playlist, and `c` (with
   `params`) to open a channel: **code**. So `v=<videoId>`, `list=<playlistId>` and `c=<channelId>` (the `UC…` id, not a handle).
 - **Search:** `q=<words>` opens YouTube's search with the words (the client turns it into a search request, which the log shows
-  right after the launch): **code, log**; `appinfo.json` declares `inAppSearchParams` `{"contentTarget":"q=$SEARCH_KEYWORD"}`. The owner
-  confirms it works.
+  right after the launch): **code, log**; `appinfo.json` declares `inAppSearchParams` `{"contentTarget":"q=$SEARCH_KEYWORD"}`. Confirmed
+  to work.
 - **Public:** Home Assistant users launch YouTube with `system.launcher/launch` and a `contentId`; a bare video id is reported to work
   on webOS 4 and not on others ([thread](https://community.home-assistant.io/t/youtube-app-opens-on-tv-using-webostv-integration-but-no-video-plays/315935),
   [thread](https://community.home-assistant.io/t/play-youtube-on-smart-tv/101407)). On this Cobalt the value is a query string, so
@@ -88,7 +86,7 @@ streaming services for Where to watch: Apple Music, LG Movies & TV (a stub), LG 
 - **Title:** `page=browse&id=<id>` opens the title's page and `page=play&id=<id>` plays it (Disney's "external browse/play action"
   routes); `page=movie_details|series_details|event_details&id=…` also exist. `distributionPartner=lg` and the other keys in LG's
   format (`programType`, `contentId`, `type`, `contentType`) are only analytics. **code**; LG's format with `page=browse&id=entity-<uuid>`
-  was launched by the owner (**log**) and works.
+  was launched by hand (**log**) and works.
 - **Search:** any `page=<route>` is routed to that page; the `search` route takes `searchText` as a deep-link parameter. So
   `contentTarget: "page=search&searchText=<words>"` should open Disney+'s search with the words: **code**, not tried on a TV.
   Because the value is decoded at start but not on relaunch, the words should be sent as they are, with `&`, `=`, `#`, `%` and `?`
@@ -112,7 +110,7 @@ streaming services for Where to watch: Apple Music, LG Movies & TV (a stub), LG 
 - **Title:** LG's layer takes a `contentTarget` that starts with `amzn1` and turns it into `detail?gti=<id>` with an LG `refMarker`;
   any other string is passed to Prime Video's deep-link handler as it is. So both `detail?gti=amzn1.dv.gti.<uuid>` and the bare
   `amzn1.dv.gti.<uuid>` open the title: **code** (strings of the LG layer), **row** (Prime Video's own row writes `detail?gti=`).
-  Not launched on the TV that day. Links that carry only an ASIN have no known form (**guess** only).
+  Not launched on a TV. Links that carry only an ASIN have no known form (**guess** only).
 - **Search:** no string form found. LG's layer also forwards voice parameters (`intent`, `intentParam`, `languageCode`; its
   `inAppVoiceIntent` is `{"contentTarget":{"intent":…,"intentParam":…,"languageCode":…}}`) to Prime Video's UI; whether a launch with
   `intent: "SearchContent"` searches is unknown (the UI is downloaded at run time and was not read). Would need a test on a TV.
@@ -166,8 +164,8 @@ streaming services for Where to watch: Apple Music, LG Movies & TV (a stub), LG 
   (seen in WebAppMgr's cache); the server refused the download (HTTP 403), so it was not read. No Peacock launch in the logs.
   Unknown; keep opening it as it is.
 - **Apple TV** (16.2.4, native): the binary is not readable while the app is not running. The `tv.apple.com` link form is what its
-  own row writes (**row**); not launched that day. Search unknown.
-- **Stremio** (1.13.3): the logs show `contentTarget` values reaching the app (`stremio:///…`), but its TV UI reads launch
+  own row writes (**row**); not launched. Search unknown.
+- **Stremio** (1.13.3): `contentTarget` values (`stremio:///…`) reach the app (LG's logs), but its TV UI reads launch
   parameters only through LG's webOSTV.js library and acts on none (earlier note), so it opens as it is.
 
 ## Recommended changes
@@ -181,7 +179,7 @@ Ordered by confidence. None of these were tried on a TV for this note; each need
 2. **Disney+ search** (`helper/search.js`, medium-high): a known search launch for `com.disney.disneyplus-prod`:
    `{contentTarget: "page=search&searchText=<words>"}`, with `& = # % ?` in the words replaced by spaces. Evidence: Disney's `search`
    route takes `searchText` from a deep link. This is a search the app supports but does not declare in `appinfo.json`, so it needs
-   a small table of known searches next to the appinfo ones; that is a decision for the owner (a Decision Entry).
+   a small table of known searches next to the appinfo ones, recorded as a Decision Entry.
 3. **Plex titles** (`helper/where.js` / `helper/deeplinks.js`, medium-high): open Plex offers (Plex's own platform and `plex-library`)
    at the title with `{contentTarget: "plex://" + (kind === 'movie' ? 'movie' : 'show') + "/" + <Discover id>}`. Evidence: Plex's webOS
    deep-link handler.
@@ -198,8 +196,8 @@ Ordered by confidence. None of these were tried on a TV for this note; each need
 8. **Not recommended without a test on a TV:** Prime Video search through the voice-intent object, any Netflix search, Peacock,
    Apple TV search, Hulu search. No evidence that they work.
 
-Also: the comments in `helper/deeplinks.js` and `helper/disney.js` still call the Disney+ browse format unverified; the owner has
-since confirmed it opens the page, and the Netflix form is now seen in LG's logs.
+Also: the comments in `helper/deeplinks.js` and `helper/disney.js` still call the Disney+ browse format unverified; it has since
+been confirmed to open the page, and the Netflix form is now seen in LG's logs.
 
 ## Sources
 

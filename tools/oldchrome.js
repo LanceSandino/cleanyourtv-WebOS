@@ -109,10 +109,10 @@ function engine(build, sums) {
 
 // ---- the stand-in service: a few made-up apps, two inputs, the replies recorded in tools/test/golden/api.json ----
 const golden = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'test', 'golden', 'api.json'), 'utf8').replace(/<version>/g, '9.9.9'));
-const NAMES = ['Streaming', 'Video', 'Plex', 'Photos', 'Games', 'Browser', 'ShowsApp', 'Weather', 'Sports', 'Movies', 'Kids', 'Radio'];
-// two of them are apps with Continue watching cards: Plex in the dock, ShowsApp in the grid
+const NAMES = ['Streaming', 'Video', 'Plex', 'Photos', 'Games', 'Browser', 'My Shows', 'Weather', 'Sports', 'Movies', 'Kids', 'Radio'];
+// two of them are apps with Continue watching cards: Plex in the dock, My Shows in the grid
 const apps = NAMES.map((n, i) => ({
-  id: i === 2 ? 'cdp-30' : i === 6 ? 'com.example.showsapp' : 'app.' + i,
+  id: i === 2 ? 'cdp-30' : i === 6 ? 'com.example.shows' : 'app.' + i,
   title: n,
   hue: (i * 47) % 360,
 }));
@@ -192,9 +192,9 @@ const SAVER_OVER =
   'var L=window.launch;window.launch=function(id,pr){launched.push(id);return L(id,pr)};' +
   'function key(c){["keydown","keyup"].forEach(function(t){var e=document.createEvent("Event");e.initEvent(t,true,true);Object.defineProperty(e,"keyCode",{value:c});document.dispatchEvent(e)})}' +
   'var go=setInterval(function(){if(!document.querySelector(".tile"))return;clearInterval(go);setTimeout(function(){' +
-  'webOSSystem.launchParams=JSON.stringify({saver:"start",from:"com.example.showsapp"});var e=document.createEvent("Event");e.initEvent("webOSRelaunch",true,true);document.dispatchEvent(e);' +
+  'webOSSystem.launchParams=JSON.stringify({saver:"start",from:"com.example.shows"});var e=document.createEvent("Event");e.initEvent("webOSRelaunch",true,true);document.dispatchEvent(e);' +
   'var m=0,sv=setInterval(function(){if(++m<40&&!SAVER.active())return;clearInterval(sv);var up=SAVER.active();key(40);' +
-  'var ok=up&&!SAVER.active()&&launched.join()==="com.example.showsapp";' +
+  'var ok=up&&!SAVER.active()&&launched.join()==="com.example.shows";' +
   'document.body.setAttribute("data-over",ok?"ok":"bad up="+up+" launched="+launched.join())},100)},500)},300)})()</script>';
 // and the page itself never registers for LG's question any more (a page can answer late, and LG counts that as a fault). The outcome
 // lands in data-hdmi.
@@ -223,18 +223,18 @@ const HOME_KEY =
   'var menuClosed=menu&&!document.getElementById("ov")&&!stack.length;WALLPICK.start();var w=setInterval(function(){if(!WALLPICK.open())return;clearInterval(w);home();' +
   'var ok=menuClosed&&!WALLPICK.open();document.body.setAttribute("data-home",ok?"ok":"bad menu="+menu+" menuClosed="+menuClosed+" chooser="+WALLPICK.open())},300)},500)})()</script>';
 // Continue watching (watch.js): no cards until an app that has some is highlighted. Plex in the dock: its row opens under the dock,
-// Down goes into it, OK opens Plex; Right along the dock closes it. ShowsApp in the grid: its row opens under its row, OK on the card
-// opens ShowsApp at that episode.
+// Down goes into it, OK opens Plex; Right along the dock closes it. My Shows in the grid: its row opens under its row, OK on the card
+// opens My Shows at that episode.
 const WATCH_KEYS =
   '<script>(function(){function key(c){["keydown","keyup"].forEach(function(t){var e=document.createEvent("Event");e.initEvent(t,true,true);' +
   'Object.defineProperty(e,"keyCode",{value:c});document.dispatchEvent(e)})}var launched=[],L=window.launch;window.launch=function(id,p){launched.push([id,p]);return L(id,p)};' +
   'function n(){return document.querySelectorAll("#grid .wcard").length}function f(){return document.querySelector(".f")}' +
   'var go=setInterval(function(){if(!document.querySelector(".tile")||!WATCH.refresh)return;clearInterval(go);setTimeout(function(){var none=n()===0;' +
   'key(39);key(39);var onPlex=f()&&f()._a&&f()._a.id==="cdp-30";setTimeout(function(){var plexRow=n()===1;var badge=(document.querySelector("#grid .wcard .wsrc")||{}).textContent;key(40);var inRow=f()&&f().classList.contains("wcard");key(13);' +
-  'setTimeout(function(){key(38);key(39);setTimeout(function(){var closed=n()===0;var p=posOf(tiles["com.example.showsapp"]);setFocus(p[0],p[1]);setTimeout(function(){' +
-  'var under=posOf(document.querySelector("#grid .wcard"));var tmRow=!!under&&under[0]===p[0]+1;key(40);key(37);key(37);key(37);key(13);setTimeout(function(){' +
-  'var l0=launched[0]||[],l1=launched[1]||[];var ok=none&&onPlex&&plexRow&&badge==="Plex \\u00B7 Robin"&&inRow&&l0[0]==="cdp-30"&&closed&&tmRow&&l1[0]==="com.example.showsapp"&&l1[1]&&l1[1].play&&l1[1].play.episode===6;' +
-  'document.body.setAttribute("data-watch",ok?"ok":"bad none="+none+" onPlex="+onPlex+" plexRow="+plexRow+" badge="+badge+" inRow="+inRow+" closed="+closed+" tmRow="+tmRow+" launched="+JSON.stringify(launched))},800)},1000)},800)},800)},1000)},2500)},300)})()</script>';
+  'setTimeout(function(){key(38);key(39);setTimeout(function(){var closed=n()===0;var p=posOf(tiles["com.example.shows"]);setFocus(p[0],p[1]);setTimeout(function(){' +
+  'var under=posOf(document.querySelector("#grid .wcard"));var showsRow=!!under&&under[0]===p[0]+1;key(40);key(37);key(37);key(37);key(13);setTimeout(function(){' +
+  'var l0=launched[0]||[],l1=launched[1]||[];var ok=none&&onPlex&&plexRow&&badge==="Plex \\u00B7 Robin"&&inRow&&l0[0]==="cdp-30"&&closed&&showsRow&&l1[0]==="com.example.shows"&&l1[1]&&l1[1].play&&l1[1].play.episode===6;' +
+  'document.body.setAttribute("data-watch",ok?"ok":"bad none="+none+" onPlex="+onPlex+" plexRow="+plexRow+" badge="+badge+" inRow="+inRow+" closed="+closed+" showsRow="+showsRow+" launched="+JSON.stringify(launched))},800)},1000)},800)},800)},1000)},2500)},300)})()</script>';
 // (the Plex card's badge names the profile the fixture gives it: "Plex · Robin")
 // holding OK: on an app tile in the dock its options (Hide app); on a card under Plex its own (Resume, Open Plex, Remove from this row,
 // Hide the row of Plex); Remove takes that show off and keeps it in the settings
@@ -277,14 +277,14 @@ const LG_APP_OFF =
   'var ok=!!row&&row.label==="Video"&&off&&cards===0&&back;' +
   'document.body.setAttribute("data-lgoff",ok?"ok":"bad row="+(row&&row.label)+" off="+off+" cards="+cards+" back="+back+" menu="+ov().slice(0,200))},400)},600)},1500)},300)},400)},800)},300)})()</script>';
 // LG's picks switched off (Customize > Continue watching, the row under "Rows from LG for other apps"): it says Off, the setting is
-// kept (watch.lgPicks) with the other switches (ShowsApp off stays off), the app whose row is LG's pick is no longer listed and opens
+// kept (watch.lgPicks) with the other switches (an add-on's cards off stay off), the app whose row is LG's pick is no longer listed and opens
 // no row on Home; OK again switches it back on
 const LG_PICKS =
   '<script>(function(){function key(c){["keydown","keyup"].forEach(function(t){var e=document.createEvent("Event");e.initEvent(t,true,true);' +
   'Object.defineProperty(e,"keyCode",{value:c});document.dispatchEvent(e)})}function ov(){var o=document.getElementById("ov");return o?o.textContent:""}' +
-  'var go=setInterval(function(){if(!document.querySelector(".tile")||!WATCH.lgApps().length)return;clearInterval(go);cfg.watch={on:true,tm:false};watchMenu();setTimeout(function(){' +
+  'var go=setInterval(function(){if(!document.querySelector(".tile")||!WATCH.lgApps().length)return;clearInterval(go);cfg.watch={on:true,off:["shows"]};watchMenu();setTimeout(function(){' +
   'key(40);key(40);key(40);var row=stack[stack.length-1].items[stack[stack.length-1].idx];key(13);setTimeout(function(){' +
-  'var off=WATCH.picksOn()===false&&cfg.watch.lgPicks===false&&cfg.watch.tm===false&&!WATCH.lgApps().length&&/Off/.test(ov());closeMenus();setTimeout(function(){key(39);setTimeout(function(){' +
+  'var off=WATCH.picksOn()===false&&cfg.watch.lgPicks===false&&String(cfg.watch.off)==="shows"&&!WATCH.lgApps().length&&/Off/.test(ov());closeMenus();setTimeout(function(){key(39);setTimeout(function(){' +
   'var cards=document.querySelectorAll("#grid .wcard").length;watchMenu();setTimeout(function(){key(40);key(40);key(40);key(13);setTimeout(function(){var back=WATCH.picksOn()&&WATCH.lgApps().length===1;' +
   'var ok=!!row&&row.label==="LG\'s picks"&&off&&cards===0&&back;' +
   'document.body.setAttribute("data-picks",ok?"ok":"bad row="+(row&&row.label)+" off="+off+" cards="+cards+" back="+back+" menu="+ov().slice(0,200))},400)},600)},1500)},300)},400)},800)},300)})()</script>';
@@ -473,7 +473,8 @@ const STRIP_FIT =
   'function until(c,then,what){var n=0,t=setInterval(function(){var ok=false;try{ok=c()}catch(e){}if(ok){clearInterval(t);then()}else if(++n>80){clearInterval(t);out("bad waiting for "+what)}},100)}' +
   'var nt=document.createElement("style");nt.textContent="*{transition:none!important}";document.head.appendChild(nt);' +
   'var A=window.api;window.api=function(p,b){if(p==="/api/watch/rows"){var it=[];for(var i=0;i<10;i++)it.push({key:"plex-"+i,group:"plex:"+i,source:"plex",' +
-  'title:"Film "+i,sub:"",img:"/api/watch/img/bbbbbbbbbbbbbbbb",progress:0.5,launch:{id:"cdp-30",params:{}}});return Promise.resolve({items:it})}return A(p,b)};' +
+  'title:"Film "+i,sub:"",img:"/api/watch/img/bbbbbbbbbbbbbbbb",progress:0.5,launch:{id:"cdp-30",params:{}}});' +
+  'return Promise.resolve({items:it,sources:[{name:"plex",title:"Plex",apps:["cdp-30"],tint:"229,160,13",account:true}]})}return A(p,b)};' +
   'function plex(){return f()&&f()._a&&f()._a.id==="cdp-30"}function cards(){var st=document.getElementById("wstrip");return st?st.querySelectorAll(".wcard").length:0}' +
   'until(function(){return document.querySelector(".tile")&&WATCH.refresh},function(){WATCH.refresh();' +
   'until(function(){if(!plex())key(39);return plex()&&cards()===10},function(){key(38);for(var i=0;i<7;i++)key(39);' +
@@ -521,8 +522,8 @@ const WHERE_KEYS =
   'var heads=txt("#sr .srh").join("|"),w=document.querySelectorAll("#sr .wrow"),t0=w[0].querySelector(".wt").textContent,n0=w[0].querySelectorAll(".wchip").length;' +
   'var also=w[0].querySelector(".wo").textContent,dim=w[1].classList.contains("dim")&&!w[1].querySelector(".wchip");' +
   'var rows=/Bluey/.test(t0)&&/2018/.test(t0)&&/Series/.test(t0)&&n0===2&&/^Also: Hulu \\(subscription\\) . Apple iTunes \\(buy .*1\\.99\\)$/.test(also);' +
-  'key(40);var c0=chip()==="Disney+"&&/OK opens it in Disney\\+/.test(hint());key(39);var c1=chip()==="ShowsApp"&&/OK opens ShowsApp: find the title there/.test(hint());' +
-  'key(39);var c2=chip()==="ShowsApp";key(37);var c3=chip()==="Disney+";key(40);var f=document.querySelector("#sr .row.f"),skip=!!f&&!f.classList.contains("wrow")&&/Video/.test(f.textContent);' +
+  'key(40);var c0=chip()==="Disney+"&&/OK opens it in Disney\\+/.test(hint());key(39);var c1=chip()==="My Shows"&&/OK opens My Shows: find the title there/.test(hint());' +
+  'key(39);var c2=chip()==="My Shows";key(37);var c3=chip()==="Disney+";key(40);var f=document.querySelector("#sr .row.f"),skip=!!f&&!f.classList.contains("wrow")&&/Video/.test(f.textContent);' +
   'key(38);var up=chip()==="Disney+";key(39);key(37);key(13,"keydown");var held=on()&&!launched.length;key(13,"keyup");setTimeout(function(){var l=launched[0]||[];' +
   'var opens=l[0]==="app.0"&&!!l[1]&&/page=browse&id=entity-x/.test(l[1].contentTarget||"")&&!on();searchMenu();var ov=document.getElementById("ov");key(13);' +
   'var off=!!cfg.search&&cfg.search.where===false&&/Off/.test(ov?document.getElementById("ov").textContent:"");closeMenus();SEARCH.show();type("bluey");' +
@@ -544,7 +545,7 @@ const FIT_KEYS =
   'inside=cs.every(function(c){var r=c.getBoundingClientRect();return r.left>=box.left-1&&r.right<=box.right+1&&r.right<=rb.right+1}),' +
   'lb=row.querySelector(".wt .lb"),cut=lb.scrollWidth>lb.clientWidth&&lb.getBoundingClientRect().right<=rb.right,' +
   'once=names.filter(function(n){return /^YouTube/.test(n)}).length===1&&/rent/.test(names.join("|")),first=/^Plex/.test(names[0]||""),' +
-  'also=row.querySelector(".wo").textContent,rest=cs.length<6&&/ShowsApp \\(in its catalogue\\)/.test(also);' +
+  'also=row.querySelector(".wo").textContent,rest=cs.length<6&&/My Shows \\(in its catalogue\\)/.test(also);' +
   'key(40);for(var i=0;i<9;i++)key(39);var on=document.querySelector("#sr .wrow.f .wchip.on"),last=!!on&&on===document.querySelector("#sr .wrow.f").querySelectorAll(".wchip")[cs.length-1];' +
   'var ok=inside&&cut&&once&&first&&rest&&last;out(ok?"ok":"bad inside="+inside+" cut="+cut+" once="+once+" first="+first+" rest="+rest+" last="+last+" chips="+names.join("|")+" also="+also)},"the row")},"the tiles")})()</script>';
 // the question about an update (updateask.js): not while a menu is open, then Home asks, with Later in focus, and tells the service it
@@ -567,7 +568,7 @@ const UPDATE_ASK =
   'var ok=quiet&&asks&&skips&&starts&&/Updating/.test(said);out(ok?"ok":"bad quiet="+quiet+" asks="+asks+" skips="+skips+" starts="+starts+" said="+said+" rows="+rows()+" title="+title)},"the end")},"third")},"second")},"first")},400)},"tiles")})()</script>';
 // Search (search.js): the Search button in the default top bar opens it with the field focused (the TV's keyboard); Left there stays
 // in the text; the words typed bring the stand-in's results in two groups; Down goes into them, Up from the first back to the field;
-// OK opens a result when it is let go (ShowsApp at that episode) and closes the search; opened again it keeps the words, and Back
+// OK opens a result when it is let go (My Shows at that episode) and closes the search; opened again it keeps the words, and Back
 // closes it without reaching Home (no Running apps menu, the focus where it was). The outcome lands in data-search.
 const SEARCH_KEYS =
   '<script>(function(){function key(c,only){(only?[only]:["keydown","keyup"]).forEach(function(t){var e=document.createEvent("Event");e.initEvent(t,true,true);' +
@@ -582,16 +583,16 @@ const SEARCH_KEYS =
   'wait(function(){return document.querySelectorAll("#sr .srow").length===2},function(){' +
   'var heads=[].map.call(document.querySelectorAll("#sr .srh"),function(h){return h.textContent}).join("|");' +
   'var rows=[].map.call(document.querySelectorAll("#sr .srow"),function(x){return x.textContent});' +
-  'var texts=/^Show A/.test(rows[0])&&/ShowsApp$/.test(rows[0])&&/^Video/.test(rows[1])&&/show a/.test(rows[1]);' +
+  'var texts=/^Show A/.test(rows[0])&&/My Shows$/.test(rows[0])&&/^Video/.test(rows[1])&&/show a/.test(rows[1]);' +
   'key(40);var first=fi()===0&&!inField();key(40);var second=fi()===1;key(40);var last=fi()===1;key(38);key(38);var back=inField()&&fi()===-1;' +
   'key(40);key(13,"keydown");var held=on()&&!launched.length;key(13,"keyup");setTimeout(function(){var l=launched[0]||[];' +
-  'var opens=l[0]==="com.example.showsapp"&&!!l[1]&&!!l[1].play&&l[1].play.episode===6&&!on();SEARCH.show();var rl=document.querySelector("#sr-list .srow .lb"),rh=document.querySelector("#sr-list .srh");' +
+  'var opens=l[0]==="com.example.shows"&&!!l[1]&&!!l[1].play&&l[1].play.episode===6&&!on();SEARCH.show();var rl=document.querySelector("#sr-list .srow .lb"),rh=document.querySelector("#sr-list .srh");' +
   'var again=on()&&q.value===""&&!!rl&&rl.textContent==="show a"&&!!rh&&rh.textContent==="Recent searches";key(461);var toRes=on()&&fi()===0&&!inField();key(461);' +
   'setTimeout(function(){var closed=!on()&&!document.getElementById("ov")&&!stack.length&&r===home[0]&&c===home[1];' +
   'var ok=label==="Search"&&opened&&stay&&heads==="In your apps|Search in"&&texts&&first&&second&&last&&back&&held&&opens&&again&&toRes&&closed;' +
   'out(ok?"ok":"bad label="+label+" opened="+opened+" stay="+stay+" heads="+heads+" rows="+rows.join("|")+" first="+first+" second="+second+" last="+last+' +
   '" back="+back+" held="+held+" opens="+opens+" again="+again+" toRes="+toRes+" closed="+closed+" launched="+JSON.stringify(launched))},500)},500)},"the results")},"the tiles")})()</script>';
-// The Sonos volume bar (notify/app, kind volume, launched by sonos.js): a launch shows the bar in the same task, without waiting for an
+// The Sonos volume bar (notify/app, kind volume, launched by the sonos add-on): a launch shows the bar in the same task, without waiting for an
 // animation frame; the page then waits on the service for the next change (/api/sonos/wait, with the API token), and the stand-in's
 // answer (42) shows at once; the remote's volume and mute keys leave the bar up and the window open. Then the page stops waiting
 // (stopWait), so no request is left open for the browser. The outcome lands in data-vol.
@@ -800,14 +801,14 @@ function serve() {
       return json({
         items: [
           {
-            key: 'tm-a',
-            group: 'tm:Show A',
-            source: 'showsapp',
+            key: 'shows-a',
+            group: 'shows:Show A',
+            source: 'shows',
             title: 'Show A',
             sub: 'S2 E6',
             img: '/api/watch/img/aaaaaaaaaaaaaaaa',
             progress: 0.3,
-            launch: { id: 'com.example.showsapp', params: { play: { show: 'Show A', season: 2, episode: 6 } } },
+            launch: { id: 'com.example.shows', params: { play: { show: 'Show A', season: 2, episode: 6 } } },
           },
           {
             key: 'lg-app.1-x',
@@ -833,8 +834,13 @@ function serve() {
             launch: { id: 'cdp-30', params: {} },
           },
         ],
+        // the add-ons that give cards: their names, apps and colours come with them
+        sources: [
+          { name: 'shows', title: 'My Shows', apps: ['com.example.shows'], tint: '120,150,255', account: false },
+          { name: 'plex', title: 'Plex', apps: ['cdp-30', 'com.beb.plxnative'], tint: '229,160,13', account: true },
+        ],
       });
-    // Where to watch: for "bluey" two titles, the first in two apps of this TV (Disney+ at its page, ShowsApp as it is) and on two
+    // Where to watch: for "bluey" two titles, the first in two apps of this TV (Disney+ at its page, My Shows as it is) and on two
     // services that are not here, the second only on a service that is not here
     if (u === '/api/search/where') {
       const words = new URL(q.url, 'http://127.0.0.1').searchParams.get('q') || '';
@@ -865,7 +871,7 @@ function serve() {
                   year: 1993,
                   kind: 'movie',
                   offers: [
-                    offer('showsapp', 'ShowsApp', 'catalogue', 'com.example.showsapp'),
+                    offer('shows', 'My Shows', 'catalogue', 'com.example.shows'),
                     offer('youtube-rent', 'YouTube', 'rent', 'app.1', 3.99),
                     offer('youtube-buy', 'YouTube', 'buy', 'app.1', 4.99),
                     offer('prime', 'Prime Video Channels Store', 'buy', 'app.2', 14.99),
@@ -908,15 +914,15 @@ function serve() {
                     exact: true,
                   },
                   {
-                    key: 'where-showsapp-catalogue',
-                    provider: 'showsapp',
-                    name: 'ShowsApp',
+                    key: 'where-shows-catalogue',
+                    provider: 'shows',
+                    name: 'My Shows',
                     offer: 'catalogue',
                     price: null,
                     currency: '',
-                    app: 'com.example.showsapp',
-                    appTitle: 'ShowsApp',
-                    launch: { id: 'com.example.showsapp', params: {} },
+                    app: 'com.example.shows',
+                    appTitle: 'My Shows',
+                    launch: { id: 'com.example.shows', params: {} },
                     exact: false,
                   },
                   { key: 'where-hulu-subscription', provider: 'hulu', name: 'Hulu', offer: 'subscription', price: null, currency: '' },
@@ -951,7 +957,7 @@ function serve() {
         ],
       });
     }
-    // Search: ShowsApp has "Show A", and one app searches itself (the words in its launch parameters); for "bluey" only that app's
+    // Search: My Shows has "Show A", and one app searches itself (the words in its launch parameters); for "bluey" only that app's
     // search; nothing for other words
     if (u === '/api/search') {
       const words = new URL(q.url, 'http://127.0.0.1').searchParams.get('q') || '';
@@ -976,12 +982,12 @@ function serve() {
             items: [
               {
                 key: 'have-tm-a',
-                app: 'com.example.showsapp',
-                appTitle: 'ShowsApp',
+                app: 'com.example.shows',
+                appTitle: 'My Shows',
                 title: 'Show A',
                 sub: 'S2 E6',
-                source: 'showsapp',
-                launch: { id: 'com.example.showsapp', params: { play: { show: 'Show A', season: 2, episode: 6 } } },
+                source: 'shows',
+                launch: { id: 'com.example.shows', params: { play: { show: 'Show A', season: 2, episode: 6 } } },
               },
             ],
           },
@@ -1007,7 +1013,7 @@ function serve() {
       });
     }
     if (/^\/api\/watch\/img\/[0-9a-f]{16}$/.test(u)) return r.writeHead(200, { 'content-type': 'image/svg+xml' }), r.end(photo(u));
-    if (u === '/api/foreground') return json({ returnValue: true, appId: 'com.example.showsapp' }); // another app in front
+    if (u === '/api/foreground') return json({ returnValue: true, appId: 'com.example.shows' }); // another app in front
     // three Wallpapers photos for the chooser (wallpick.js)
     if (u === '/api/wallpapers/list')
       return json({ photos: ['u/0000000000000001', 'u/0000000000000002', 'u/0000000000000003'], stamp: '3:test' });

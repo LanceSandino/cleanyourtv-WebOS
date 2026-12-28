@@ -12,6 +12,12 @@ function rj(f, d) {
 function wj(f, o) {
   fs.writeFileSync(f, JSON.stringify(o, null, 2));
 }
+// whole or not at all, and readable by root only (tokens)
+function keep(f, o) {
+  fs.writeFileSync(f + '.tmp', JSON.stringify(o, null, 2), { mode: 384 }); // 0600
+  fs.chmodSync(f + '.tmp', 384);
+  fs.renameSync(f + '.tmp', f);
+}
 var a = process.argv.slice(2),
   cmd = a[0];
 
@@ -100,6 +106,26 @@ if (cmd === 'kind') {
   if (!wo || wo.defaultWindowType === a[2]) process.exit(1);
   wo.defaultWindowType = a[2];
   wj(a[1], wo);
+} else if (cmd === 'park') {
+  // park <config.json> <file>  ->  the sources (sources.js) leave the settings for the file: a service from before them would give
+  // their tokens to the launcher page
+  var pc = rj(a[1], {});
+  if (pc.sources !== undefined) {
+    keep(a[2], { sources: pc.sources });
+    delete pc.sources;
+    keep(a[1], pc);
+    console.log('[cleanyourtv] the sources are set aside until a version that knows them is installed again');
+  }
+} else if (cmd === 'unpark') {
+  // unpark <config.json> <file>  ->  and back again
+  var was_ = rj(a[2], {}),
+    uc = rj(a[1], null);
+  if (was_.sources !== undefined && uc) {
+    if (uc.sources === undefined) uc.sources = was_.sources;
+    keep(a[1], uc);
+    fs.unlinkSync(a[2]);
+    console.log('[cleanyourtv] the sources are back');
+  }
 } else if (cmd === 'rmbind') {
   // rmbind  ->  drop our Input-key bind from the inputhook's keybinds.json
   var p = '/home/root/.config/lginputhook/keybinds.json',
@@ -128,6 +154,6 @@ if (cmd === 'kind') {
   si.locales.UI = a[2];
   console.log(JSON.stringify({ settings: { localeInfo: si } }));
 } else {
-  console.error('usage: jtool.js kind|newer|options|opt|stage|exe|wamlaunch|wintype|rmbind|localeui|localetemp|localeset');
+  console.error('usage: jtool.js kind|newer|options|opt|stage|exe|wamlaunch|wintype|park|unpark|rmbind|localeui|localetemp|localeset');
   process.exit(2);
 }

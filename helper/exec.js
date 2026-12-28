@@ -33,11 +33,47 @@ function detached(script) {
   c.unref();
   return c;
 }
-// a program that keeps running beside the service and streams its output (hdmivolume.js); the caller ends it with kill() (the shell
+// a program that keeps running beside the service and streams its output (the sonos add-on's hdmivolume.js); the caller ends it with kill() (the shell
 // becomes the program, so it is the same process)
 function spawn(cmd, args) {
   diag.note('exec', 'spawn ' + cmd);
   return cp.spawn('/bin/sh', ['-c', CLEAN + 'exec "$0" "$@"', cmd].concat(args || []), { env: P.ENV, stdio: ['ignore', 'pipe', 'pipe'] });
+}
+// a shell script from somewhere else (a program's control, programs.js): run as `sh <args>` in opts.cwd with opts.env and nothing
+// else, in its own process group, its output in the file opts.log; resolves {ok, code, timedOut}, never rejects. At the time limit
+// opts.ms the whole group is killed; what a script that ended in time leaves running stays. opts.started(pid) is told the group's id.
+function script(args, opts) {
+  diag.note('exec', 'script ' + args.join(' '));
+  return new Promise(resolve => {
+    let out = /** @type {any} */ ('ignore'),
+      timedOut = false,
+      t = null;
+    const end = code => {
+      clearTimeout(t);
+      resolve({ ok: code === 0 && !timedOut, code, timedOut });
+    };
+    try {
+      if (opts.log) out = require('fs').openSync(opts.log, 'w');
+      const c = cp.spawn('/bin/sh', ['-c', CLEAN + 'exec /bin/sh "$@"', 'sh'].concat(args), {
+        cwd: opts.cwd,
+        env: opts.env,
+        detached: true,
+        stdio: ['ignore', out, out],
+      });
+      if (opts.started && c.pid) opts.started(c.pid);
+      t = setTimeout(() => {
+        timedOut = true;
+        try {
+          process.kill(-c.pid, 'SIGKILL');
+        } catch (_) {}
+      }, opts.ms);
+      c.on('error', () => end(-1));
+      c.on('exit', end);
+    } catch (_) {
+      end(-1);
+    }
+    if (typeof out === 'number') require('fs').closeSync(out);
+  });
 }
 // for the standalone tools (sharelog.js) that collect a report step by step; spawnSync keeps its own time limit safely
 function shSync(script, ms) {
@@ -51,4 +87,4 @@ function shSync(script, ms) {
   return (r.stdout || '') + (r.status === 0 ? '' : r.stderr || '');
 }
 
-module.exports = { CLEAN, run, sh, execFile, detached, spawn, shSync };
+module.exports = { CLEAN, run, sh, execFile, detached, spawn, script, shSync };

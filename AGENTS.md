@@ -26,26 +26,28 @@ disk, and a reboot without the boot scripts brings LG's Home back.
 | Home takeover at boot, rollback, undo | `scripts/10-cleanyourtv-home`, `scripts/stage-home.sh`, `scripts/undo-home.sh`, `scripts/bootstrap.sh` |
 | Live TV: playlist, guide, favourites | `helper/live.js` and `app/src/js/live.js` |
 | Picture notifications | `notify/app/`, `helper/notify.js`, `helper/notifyapi.js` |
-| Sonos soundbar volume on screen (read only) | `helper/sonos.js` (SSDP search, UPnP volume events), the volume bar in `notify/app/`, `helper/lgvolume.js` (hides LG's own volume bar meanwhile: configd `volumeOSD` through `helper/lgconfig.js`, in RAM), `manager/src/js/sonos.js`, `docs/sonos.md` |
+| Sonos soundbar volume on screen (read only) | the bundled add-on `helper/addons-bundled/sonos/`: `service.js` (SSDP search, UPnP volume events), the volume bar in `notify/app/`, `lgvolume.js` (hides LG's own volume bar meanwhile: configd `volumeOSD` through `helper/lgconfig.js`, in RAM), `manager/src/js/sonos.js`, `docs/sonos.md` |
 | Voice (Moonshine, OpenRouter, Home Assistant) | `helper/voice.js` (microphone, recogniser), `helper/answers.js` (Assist, OpenRouter, your server), `voice/` |
 | Themes | `helper/themeschema.js` (the schema), `helper/theme.js` (downloads), `themes/` (read from GitHub), `docs/themes.md` |
 | Wallpapers | `helper/wallpapers.js` (library, phone page, Immich sync), `app/src/js/wall.js` (rotation on Home), `docs/wallpapers.md` |
-| Continue watching (Home's first grid row) | `helper/watch.js` (ShowsApp on 127.0.0.1:9000, pictures by id), `helper/plex.js` and `helper/stremio.js` (linked with a code), `helper/lgrows.js` (LG's own app rows from its content miner, no ads), `app/src/js/watch.js`, `docs/launcher.md` |
-| Search on Home ("where to watch": a title in the apps' rows, an app's own search with the words, and Where to watch for any title) | `helper/search.js` (`/api/search` on the TV only, `/api/search/where`), `helper/where.js` (Plex's catalogue, Disney+, your Plex server, Cinemeta, ShowsApp; the switch `search.where`), `helper/deeplinks.js` (Plex's affiliate links unwrapped, never opened; the apps' deep links), `helper/titles.js` (matching), `app/src/js/search.js`, `docs/launcher.md`, `docs/security.md` |
+| Continue watching (Home's first grid row) | `helper/watch.js` (the add-ons' cards, checked, and the order; pictures by id), `helper/addons-bundled/plex/` and `helper/stremio.js` (linked with a code), `helper/lgrows.js` (LG's own app rows from its content miner, no ads), `app/src/js/watch.js`, `docs/launcher.md` |
+| Search on Home ("where to watch": a title in the apps' rows, an app's own search with the words, and Where to watch for any title) | `helper/search.js` (`/api/search` on the TV only, `/api/search/where`), `helper/where.js` (the add-ons that answer, Plex among them, Disney+, Cinemeta; the switch `search.where`), `helper/deeplinks.js` (Plex's affiliate links unwrapped, never opened; the apps' deep links), `helper/titles.js` (matching), `app/src/js/search.js`, `docs/launcher.md`, `docs/security.md` |
 | Phone remote (a phone on the Wi-Fi as the remote) | `helper/remote.js` (pairing, keys per phone, the LAN server on 8794, LG's network input socket and keyboard service), `helper/remotepage.js` (the phone page), the manager's Phone remote screen, `docs/remote.md` |
 | TV health (CPU per core, temperature, memory, ports and how each is guarded, services) | `helper/metrics.js` (`/api/metrics`, on demand, cached 2 s, never `/proc/loadavg`), `helper/exposure.js` (ports, the table of guards, services), `helper/statusdata.js` and `helper/statuspage.js` (the phone remote's TV tab, paired key only), `manager/src/js/health.js`, `docs/security.md` |
-| Screensaver, photo feed | `app/src/js/saver.js` (idle, LG's screensaver request, Left/Right), `helper/photofeed.js` (a server's read-only photo feed, small cache, saved round), `docs/screensaver.md` (with the feed contract) |
+| Screensaver, photo feed | `app/src/js/saver.js` (idle, LG's screensaver request, Left/Right), the bundled add-on `helper/addons-bundled/photofeed/` (a server's read-only photo feed, small cache, saved round), `docs/screensaver.md` (with the feed contract) |
 | LG's settings changed in RAM (configd layer `/var/run/tvconfig/rmm`), LG's app pre-loading stopped | `helper/lgconfig.js`, `helper/lgpreload.js` (a debloat group; the preload manager's own setPreloadPolicy, in its memory), `docs/debloat.md` |
 | LG's app updates (Manager > App updates) | `helper/appupdates.js` (LG's update list joined with the installed apps; pkgInstall install, one at a time, never the app on screen), `docs/manager.md` |
 | The report people attach to issues | `helper/sharelog.js` (`node sharelog.js --print` prints it) |
 | Node 8 compatibility helpers (from the webOS 5 days, still used), diagnostics | `helper/netcompat.js`, `helper/diag.js` |
+| Add-ons (parts of the service loaded, switched and installed on their own) | `helper/addons.js` (the loader, and what an add-on can give the core: `providers()`; `helper/addons-bundled/<id>/` ship with the package, `D/addons/<id>/` come from the catalog in `addons/` or a source the owner added, `tools/addon-index.js`), the manager's More > Plugins, `docs/development/addons.md` |
+| Sources (the owner's own lists of add-ons and programs), installing and updating programs | `helper/sources.js` (the list, the schedule, `/api/sources`, the phone page in `helper/sourcespage.js`), `helper/programs.js` (a program's `control` script), `helper/untar.js`, `helper/setupcode.js`, `manager/src/js/plugins.js`, `docs/sources.md` |
 | Build and checks | `ipk/build.py`, `tools/build-pages.js`, `tools/check.sh`, the tests in `tools/test/` |
 
 ## Facts about the TV that matter
 
 - Test TV: LG OLED65G26LA, webOS 25 (SDK 10), Node.js 16.20 and Chromium 120. **webOS 22 is the oldest version this fork supports**
-  (SDK 7: Node.js 12.21 and Chromium 87; DECISIONS.md D-20261101-1; `FLOOR` in `helper/tvprofile.js`): a second TV, an
-  86UQ8000AUB on webOS 22 (firmware 04.60.91, 1.7 GB of RAM), stays there because a firmware update would remove root. `install.sh`
+  (SDK 7: Node.js 12.21 and Chromium 87; DECISIONS.md D-20261101-1; `FLOOR` in `helper/tvprofile.js`); also tested: an
+  86UQ8000AUB on webOS 22 (firmware 04.60.91, 1.7 GB of RAM). `install.sh`
   and `bootstrap.sh` refuse an older TV before they change anything. webOS 23 has Node.js 12 and Chromium 94, webOS 24 Node.js 16 and
   Chromium 108, webOS 26 (SDK 11) Node.js 20 and Chromium 132. What was tried only on webOS 25 (the hidden picker, LG's volume bar,
   LG's pre-loading, LG's screensaver question, WebAppMgr's restart without its inspector) is off below it in `tvprofile.js`. The
@@ -119,7 +121,7 @@ sh tools/perf-tv.sh <tv-ip>        # read-only timings from a TV: launcher, Inpu
   `applicationManager/closeByAppId`.
 - Node's `timeout` option on child processes is avoided on purpose (a `uv_close` assertion on Node 8); use `diag.execFile`. After an abnormal
   exit the next start logs the last operations (`/tmp/cytv-run.json`); they appear in the report.
-- `bootstrap.sh` copies only `helper/*.js` and `scripts/*` to the TV. Anything else the service needs must be copied there too, or be read
+- `bootstrap.sh` copies only `helper/*.js`, `helper/addons-bundled/` and `scripts/*` to the TV. Anything else the service needs must be copied there too, or be read
   from somewhere else (themes are read from GitHub for that reason).
 - Update checks and downloads must always end: a dropped connection emits `aborted` on the response, not an error on the request.
 - webOS 5's Chromium can leave old text in the compositor when a list is redrawn: the launcher swaps elements instead of rewriting them.

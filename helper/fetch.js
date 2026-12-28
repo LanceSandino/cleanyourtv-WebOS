@@ -8,7 +8,7 @@
 // Options: headers, method, body (sent as is, or JSON for an object), idleMs (no data for this long: 'timed out', default 20 s),
 // totalMs (the whole request, default none), maxBytes, redirects (how many to follow, default 5; never for a POST), allowHttp
 // (default true), insecure (accept any TLS certificate), ca (PEM: trust only this certificate authority, for a server with its own),
-// refuseLocal (refuse addresses of the TV itself), anyStatus (resolve with any status instead of rejecting what is not 200),
+// refuseLocal (refuse addresses of the TV itself: loopback, link-local and its own on the network), anyStatus (resolve with any status instead of rejecting what is not 200),
 // statusText(status) for the message of a refused status, unzip: 'header' (default) or 'sniff' (also unpack a body that starts
 // like gzip). Errors carry .code: url, http, local, redirects, status (with .status), lost, timeout, big.
 const http = require('http'),
@@ -17,7 +17,8 @@ const http = require('http'),
   crypto = require('crypto'),
   fs = require('fs'),
   dns = require('dns'),
-  net = require('net');
+  net = require('net'),
+  os = require('os');
 const nc = require('./netcompat'),
   { URL } = nc;
 const diag = require('./diag');
@@ -29,19 +30,28 @@ function fail(message, code, status) {
   return e;
 }
 const LOCAL = /^(localhost|127\.|0\.0\.0\.0|\[?::1\]?$)/i;
-// an address of the TV itself or of its link: loopback, unspecified, link-local, also written as IPv4 inside IPv6
-function localAddress(a) {
+// one spelling for an address: IPv6 as URLs write it (mapped IPv4 in hex), without brackets or a zone
+function spelled(a) {
   const s = String(a || '')
     .toLowerCase()
     .replace(/^\[|\]$/g, '')
-    .replace(/^::ffff:(?=\d+\.)/, '');
-  if (net.isIPv4(s)) return /^(127\.|0\.|169\.254\.)/.test(s);
-  if (!net.isIPv6(s)) return false;
-  if (/^::ffff:[0-9a-f]{1,4}:[0-9a-f]{1,4}$/.test(s)) {
-    const p = s.split(':');
-    return localAddress([parseInt(p[3], 16) >> 8, parseInt(p[3], 16) & 255, parseInt(p[4], 16) >> 8, parseInt(p[4], 16) & 255].join('.'));
+    .replace(/%.*$/, '');
+  return net.isIPv6(s) ? new URL('http://[' + s + ']').hostname.slice(1, -1) : s;
+}
+// an address of the TV itself or of its link: loopback, unspecified, link-local and every address its network interfaces have right
+// now, also written as IPv4 inside IPv6
+function localAddress(a) {
+  const s = spelled(a);
+  const m = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(s);
+  if (m) {
+    const hi = parseInt(m[1], 16),
+      lo = parseInt(m[2], 16);
+    return localAddress([hi >> 8, hi & 255, lo >> 8, lo & 255].join('.'));
   }
-  return s === '::1' || s === '::' || /^fe[89ab][0-9a-f]:/.test(s);
+  if (!net.isIP(s)) return false;
+  if (net.isIPv4(s) ? /^(127\.|0\.|169\.254\.)/.test(s) : s === '::1' || s === '::' || /^fe[89ab][0-9a-f]:/.test(s)) return true;
+  const own = os.networkInterfaces();
+  return Object.keys(own).some(k => own[k].some(i => spelled(i.address) === s));
 }
 // the name is looked up as the connection is made, and an address of the TV itself is refused there (a name can point anywhere)
 function refusingLookup(host, opts, cb) {
@@ -81,7 +91,7 @@ function connect(url, o, hops) {
     const opts = { method, headers, timeout: o.idleMs || 20000 };
     if (o.insecure) opts.rejectUnauthorized = false;
     if (o.refuseLocal) opts.lookup = refusingLookup;
-    else if (o.ca) opts.ca = o.ca;
+    if (o.ca) opts.ca = o.ca; // also with refuseLocal: a pinned certificate is never dropped
     diag.note('request', method + ' ' + u.protocol + '//' + u.host + u.pathname);
     const req = nc.request(u.protocol === 'https:' ? https : http, u, opts, res => {
       const st = res.statusCode;

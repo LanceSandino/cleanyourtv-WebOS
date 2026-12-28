@@ -12,7 +12,7 @@ const P = require('./paths');
 const OPTIONS = { debloat: true, inputKey: true, liveTv: true, updateAsk: true };
 const KEYS = { input: '', home: '', voice: '', guide: '', learned: false };
 // what the launcher saves with POST /api/config; everything else belongs to the service and the manager
-const LAUNCHER_KEYS = ['dock', 'hidden', 'sort', 'clock', 'topbar', 'runDots', 'wall', 'cards', 'saver', 'watch', 'search'];
+const LAUNCHER_KEYS = ['dock', 'dockN', 'hidden', 'sort', 'clock', 'topbar', 'runDots', 'wall', 'cards', 'saver', 'watch', 'search'];
 
 // file: config.json; opts.log(line) for the change log; opts.memory: keep the settings in memory instead (tests)
 function create(file, opts) {

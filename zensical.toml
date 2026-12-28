@@ -31,6 +31,7 @@ nav = [
     { "Voice (optional)" = "voice.md" },
     { "Debloat" = "debloat.md" },
     { "The manager app" = "manager.md" },
+    { "Plugins and sources" = "sources.md" },
     { "Languages" = "languages.md" },
   ] },
   { "Reference" = [
@@ -45,6 +46,7 @@ nav = [
     { "Testing and CI" = "development/testing.md" },
     { "Internals" = "development/internals.md" },
     { "App deep links" = "development/app-deeplinks.md" },
+    { "Add-ons" = "development/addons.md" },
   ] },
   { "Credits and licences" = "credits.md" },
 ]

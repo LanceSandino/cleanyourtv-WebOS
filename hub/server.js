@@ -1,4 +1,4 @@
-// The CleanYourTV hub: a small server that stays on when the TV does not (a home server, here in Docker on Ubuntu), so the phone remote
+// The CleanYourTV hub: a small server that stays on when the TV does not (a home server, for example in Docker), so the phone remote
 // can turn the TV on. Everything for the phone remote passes through it to the TV's own LAN server (remote.js, port 8794) unchanged,
 // the Host header too, so the TV's checks (paired key, home network, Origin = Host) work as before and the phones pair at the hub's
 // address. It keeps the last copy of the phone page (no key or secret is in it), so the page still opens while the TV sleeps; then
@@ -73,7 +73,7 @@ function create(opts) {
       timeoutMs: 4000,
       wakeEveryMs: 10000,
       // a linked TV is asked a small question every beatMs and dropped when it does not answer within aliveMs: a TV in standby keeps
-      // its connection open but answers nothing (seen on the first TV: the phone's presses went
+      // its connection open but answers nothing (seen on a TV: the phone's presses went
       // down the link and waited 8 s each for "the TV did not answer in time", where an off TV gets the Turn the TV on button)
       beatMs: 20000,
       aliveMs: 6000,

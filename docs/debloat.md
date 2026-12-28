@@ -76,7 +76,7 @@ their own row (Netflix, Prime Video; their launch point names a local source), t
 its own servers. The miner keeps what it fetched on the TV (a database only it may read), so the rows survive a restart.
 
 The miner starts about 22 to 35 seconds after the TV starts, before the boot scripts (the Homebrew Channel ran them at 39 to 49
-seconds on the owner's webOS 25 TV), and asks LG once per start; on one start that request went out about 50 seconds after the start.
+seconds on a webOS 25 TV), and asks LG once per start; on one start that request went out about 50 seconds after the start.
 **Suggestions and nudges** stops it when the boot scripts start, as the rest of the debloat. **LG's content miner, from the start**
 also mounts the stub over its program, so nothing starts it again until the next restart. The groups cannot always stop that first
 request at a cold start (with Quick Start+ the TV mostly sleeps and wakes, and the miner does not run again then). Nothing can stop it
@@ -147,6 +147,5 @@ HTTPS or TLS) goes past the hosts file; only your router can stop that, by block
 **Blocking more on the network.** The **Ads** group blocks a few ad servers on the TV itself. A DNS blocker on your network
 (Pi-hole, AdGuard Home) can block many more with a community list such as
 [hugobatista/lg-tv-ad-block](https://github.com/hugobatista/lg-tv-ad-block). Apply it to the TV only (in Pi-hole, a group with
-the TV as its only client): on one network it also blocked Philips Hue, `developers.google.com`, Apple services and parts of
-Prime Video for every other device. Its `list-store` variant also blocks the LG Content Store, so apps can no longer be installed or
-updated.
+the TV as its only client): such a list can also block services that other devices on the network need. Its `list-store` variant also
+blocks the LG Content Store, so apps can no longer be installed or updated.

@@ -201,7 +201,6 @@ run(async () => {
   process.env.CYTV_DISNEY_WEB = web.url;
   process.env.CYTV_DISNEY_API = api.url;
   process.env.CYTV_DISNEY_EDGE = api.url.replace(/^http/, 'ws') + '/c800b6/connection';
-  process.env.CYTV_SHOWSAPP = 'http://127.0.0.1:9'; // no ShowsApp here
   const config = memoryConfig({});
   // LG's own Disney+ row (its picks of the season), and YouTube's
   const lgLuna = async (uri, payload, opts) => {

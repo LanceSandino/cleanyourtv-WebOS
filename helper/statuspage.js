@@ -139,7 +139,9 @@ function tvPorts() {
     rows.push(tvLine(t('Our parts'), sv.parts.running.length + ' ' + t('running') + (sv.parts.failed.length ? ' · ' + t('failed: %s').replace('%s', sv.parts.failed.join(', ')) : '')));
     rows.push(tvLine(t('Boot scripts'), sv.boot.scripts.map(function (x) { return x.name; }).join(', ') || t('none')));
     rows.push(tvLine(t('Watchdog'), sv.boot.watchdog ? t('running') : t('not running')));
-    if (sv.showsapp) rows.push(tvLine('ShowsApp', sv.showsapp.running ? t('running') : t('not running')));
+    (sv.programs || []).forEach(function (p) {
+      rows.push(tvLine(p.title, p.running ? t('running') : t('not running')));
+    });
     if (sv.debloat && sv.debloat.on)
       sv.debloat.daemons.forEach(function (d) { rows.push(tvLine(d.name, t(d.state), undefined)); });
     tvFill('tvports', rows);

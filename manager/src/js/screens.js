@@ -62,12 +62,17 @@ function openLiveTv() {
 }
 /* Wallpapers: photos uploaded from a phone and synced from Immich (helper/wallpapers.js); the launcher's Customize switches them on */
 function openWallpapers() {
-  api('/api/photofeed/status').then(
-    function (r) {
-      pf = r;
-    },
-    function () {}
-  );
+  /* no answer (the add-on is off): its rows are not shown */
+  var feed = function (r) {
+    pf = r;
+    if (view === 'wallpapers') {
+      build();
+      draw();
+    }
+  };
+  api('/api/photofeed/status').then(feed, function () {
+    feed(null);
+  });
   api('/api/wallpapers/status').then(
     function (r) {
       wp = r;
@@ -113,10 +118,12 @@ function openWallPair(tab) {
   $('share').querySelector('h2').textContent = tr(feed ? 'Photo feed for the screensaver' : 'Wallpapers');
   $('share').querySelector('ol').innerHTML = feed
     ? tr(
-        '<li>Phone or computer on the <b>same network</b> as the TV.</li><li>Scan the code, or type the address below and the code.</li><li>Paste the <b>setup code</b> from your photo server (photo-server: Admin &gt; Photo feeds) and choose <b>Check and save</b>.</li>'
+        '<li>Phone or computer on the <b>same network</b> as the TV.</li><li>Scan the code, or type the address below and the code.</li><li>Paste the <b>setup code</b> from your photo server and choose <b>Check and save</b>.</li>'
       )
     : tr(
-        '<li>Phone on the <b>same Wi-Fi</b> as the TV.</li><li>Scan the code with the camera.</li><li>Choose <b>Upload photos</b>, <b>Configure Immich</b> or <b>Photo feed</b>.</li>'
+        pf
+          ? '<li>Phone on the <b>same Wi-Fi</b> as the TV.</li><li>Scan the code with the camera.</li><li>Choose <b>Upload photos</b>, <b>Configure Immich</b> or <b>Photo feed</b>.</li>'
+          : '<li>Phone on the <b>same Wi-Fi</b> as the TV.</li><li>Scan the code with the camera.</li><li>Choose <b>Upload photos</b> or <b>Configure Immich</b>.</li>'
       );
   $('sharemsg').textContent = tr('Preparing\u2026');
   api('/api/wallpapers/pair', feed ? { tab: 'feed' } : {}).then(

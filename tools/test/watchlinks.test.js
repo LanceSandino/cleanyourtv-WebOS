@@ -1,7 +1,7 @@
-// Plex and Stremio for Continue watching (plex.js, stremio.js through watch.js), against stand-ins for plex.tv, a Plex server and
+// Plex and Stremio for Continue watching (the Plex add-on and stremio.js, through watch.js), against stand-ins for plex.tv, a Plex server and
 // Stremio's link and library services: the TV sign-in with a code, the keys kept in the settings and never handed out, the partly
 // watched items as cards, Plex's pictures through the service with the server's key, and unlinking.
-const { ok, call, req, run, serve, memoryConfig, sleep } = require('./lib');
+const { ok, call, req, run, serve, memoryConfig, addonsFor, sleep } = require('./lib');
 
 const body = q =>
   new Promise(res => {
@@ -136,9 +136,16 @@ run(async () => {
   process.env.CYTV_PLEXTV = plextv.url;
   process.env.CYTV_STREMIO_LINK = st.url;
   process.env.CYTV_STREMIO_API = st.url;
-  process.env.CYTV_SHOWSAPP = 'http://127.0.0.1:9'; // no ShowsApp here
   const config = memoryConfig({});
-  const w = req('watch').create({ config, luna: async () => ({ returnValue: true }), feature: () => null, pollMs: 50 });
+  const features = {},
+    ctx = { config, luna: async () => ({ returnValue: true }), feature: n => features[n] || null, pollMs: 50 };
+  features.addons = addonsFor(ctx, ['plex']);
+  const w = (features.watch = req('watch').create(ctx));
+  ok(
+    JSON.stringify((await call(w, '/api/watch/rows')).j) ===
+      '{"items":[],"sources":[{"name":"plex","title":"Plex","apps":["cdp-30","com.beb.plxnative"],"tint":"229,160,13","account":true}]}',
+    'nothing linked: no cards, and Home knows Plex as a source with an account'
+  );
 
   // ---- Plex ----
   const pl = (await call(w, '/api/watch/link', 'POST', { service: 'plex' })).j;
@@ -157,7 +164,7 @@ run(async () => {
     "Plex: the server's first address that answers as that server (here plain http when its secure name fails), asked without a key"
   );
   ok(JSON.stringify(acc).indexOf('TOK') < 0, 'Plex: the account status never carries a key');
-  const pnow = await w.services.plex.now();
+  const pnow = await features.addons.providers('watch')[0].part.now();
   ok(
     !!pnow && pnow.show === 'Show' && pnow.season === 1 && pnow.episode === 2 && pnow.title === 'Two' && pnow.state === 'paused',
     "Plex: what plays now, the session on an LG TV first (the server's /status/sessions): " + JSON.stringify(pnow)

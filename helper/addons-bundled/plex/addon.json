@@ -1,0 +1,11 @@
+{
+  "id": "plex",
+  "name": "Plex",
+  "version": "1.0.0",
+  "kind": "service",
+  "description": "What you were watching on your Plex server under Plex on Home, and where a title is, once linked with a code.",
+  "entry": { "service": "service.js" },
+  "provides": ["watch", "where"],
+  "apps": ["cdp-30", "com.beb.plxnative"],
+  "tint": "229,160,13"
+}

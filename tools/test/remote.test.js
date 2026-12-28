@@ -79,13 +79,29 @@ run(async () => {
   let oldNet = false; // network input as on webOS 22: no sendKeyCodes, no long press
   // the Sonos part, for the sound: its own volume and mute while it follows a soundbar
   const sonosStub = { status: () => ({ enabled: false }) };
-  // the watch part, for what is on: an app's Continue watching, and Plex's own now playing
+  // the watch part, for what is on: an app's Continue watching; and add-ons that know what plays in their app
   const watchStub = {
     known: () => [
       { title: 'Bluey', sub: 'S2 E3', launch: { id: 'com.disney.disneyplus-prod', params: {} } },
       { title: 'Older', sub: '', launch: { id: 'com.disney.disneyplus-prod', params: {} } },
     ],
-    services: { plex: { now: async () => ({ show: 'A Film', season: null, episode: null, title: '', state: 'playing' }) } },
+  };
+  const playing = (id, apps, now) => ({ id, title: id, apps, bundled: false, part: { now } });
+  const addonsStub = {
+    providers: what =>
+      what !== 'watch'
+        ? []
+        : [
+            playing('library', ['a.library'], async () => ({ show: 'A Film', state: 'playing' })),
+            playing('shows', ['com.example.shows'], async app =>
+              app === 'com.example.shows'
+                ? { show: ' The Far Orbit ', season: 2, episode: 3, title: 'Lights', state: 'paused', secret: 'x' }
+                : null
+            ),
+            playing('broken', ['com.disney.disneyplus-prod'], async () => {
+              throw new Error('down');
+            }),
+          ],
   };
   const R = req('remote').create({
     config,
@@ -108,7 +124,18 @@ run(async () => {
                 ? { returnValue: false, errorText: 'screen is already on' }
                 : { returnValue: true }
     ),
-    feature: n => (n === 'apps' ? apps : n === 'watch' ? watchStub : n === 'sonos' ? sonosStub : n === 'picturediag' ? picStub : null),
+    feature: n =>
+      n === 'apps'
+        ? apps
+        : n === 'watch'
+          ? watchStub
+          : n === 'addons'
+            ? addonsStub
+            : n === 'sonos'
+              ? sonosStub
+              : n === 'picturediag'
+                ? picStub
+                : null,
   });
   R.start();
   ok(
@@ -256,7 +283,7 @@ run(async () => {
     r.code === 200 && r2.code === 400 && JSON.stringify(calls) === JSON.stringify([[N + 'sendLongKeyEvent', { key: 'ENTER' }]]),
     "holding OK on the phone is LG's long press; a key it does not hold is refused: " + JSON.stringify(calls)
   );
-  // webOS 22 (the owner's 2022 TV): network input answers "Unknown method" for sendKeyCodes and for the long press; the arrows go
+  // webOS 22 (a 2022 TV): network input answers "Unknown method" for sendKeyCodes and for the long press; the arrows go
   // through test/sendKeyCode with the same codes, asked the new way only once, and a held key is its plain press
   oldNet = true;
   calls.length = 0;
@@ -485,18 +512,9 @@ run(async () => {
   await call(R, '/api/remote/on', 'POST', { on: true });
   r = await lan('POST', '/ping', {}, key);
   ok(r.code === 200, 'switched on again, the paired phone works');
-  // what is on the TV comes with every /ping: the app or input in front (apps.js), and with ShowsApp in front the show it plays
+  // what is on the TV comes with every /ping: the app or input in front (apps.js), and what plays in it when an add-on knows
   {
-    const tm = await serve((rq, rs) => {
-      rs.writeHead(200, { 'content-type': 'application/json' });
-      rs.end(
-        JSON.stringify({
-          state: { now_playing: { known: true, show: 'The Far Orbit', season: 2, episode: 3, title: 'Lights', player_state: 'paused' } },
-        })
-      );
-    });
-    process.env.CYTV_SHOWSAPP = tm.url;
-    apps.current = () => ({ id: 'com.example.showsapp', title: 'ShowsApp', input: null });
+    apps.current = () => ({ id: 'com.example.shows', title: 'My Shows', input: null });
     await sleep(2100); // past the two seconds the answer is kept
     r = await lan('POST', '/ping', {}, key);
     const n = JSON.parse(r.text).now;
@@ -506,7 +524,7 @@ run(async () => {
     apps.current = () => ({ id: 'com.disney.disneyplus-prod', title: 'Disney+', input: null });
     await sleep(2100);
     const n3 = JSON.parse((await lan('POST', '/ping', {}, key)).text).now;
-    apps.current = () => ({ id: 'cdp-30', title: 'Plex', input: null });
+    apps.current = () => ({ id: 'a.library', title: 'Library', input: null });
     await sleep(2100);
     const n4 = JSON.parse((await lan('POST', '/ping', {}, key)).text).now;
     ok(
@@ -515,7 +533,8 @@ run(async () => {
         n3.playing.last === true &&
         n4.playing.show === 'A Film' &&
         n4.playing.state === 'playing',
-      "any app: its newest Continue watching (said to be the last watched); Plex: its server's own now playing: " + JSON.stringify([n3, n4])
+      'any app: its newest Continue watching (said to be the last watched), also when its add-on fails; else what the add-on says: ' +
+        JSON.stringify([n3, n4])
     );
     // the sound with every ping: the soundbar's own while the Sonos part follows one, else LG's own (no number LG does not know)
     sonosStub.status = () => ({ enabled: true, using: { name: 'Living Room' }, volume: 24, muted: true });
@@ -678,18 +697,17 @@ run(async () => {
       'the power sheet: Screen off beside Turn the TV off; with the screen off, Screen on first and how to get the picture back: ' +
         JSON.stringify([lit.rows, dark.rows, dark.p])
     );
-    tm.server.close();
-    delete process.env.CYTV_SHOWSAPP;
     ok(
-      n.app === 'com.example.showsapp' &&
+      n.app === 'com.example.shows' &&
         n.playing.show === 'The Far Orbit' &&
         n.playing.season === 2 &&
         n.playing.episode === 3 &&
         n.playing.state === 'paused' &&
+        n.playing.secret === undefined &&
         n2.title === 'HDMI 2' &&
         n2.input.label === 'Game console' &&
         !n2.playing,
-      'the ping says what is on: ShowsApp with its show, an input with what is on it: ' + JSON.stringify([n, n2])
+      'the ping says what is on: an app with the show it plays, an input with what is on it: ' + JSON.stringify([n, n2])
     );
   }
   await call(R, '/api/remote/forget', 'POST', { id: dev.id });

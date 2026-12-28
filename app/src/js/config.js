@@ -11,6 +11,12 @@ function saveCfg() {
 function isHidden(id) {
   return (cfg.hidden || []).indexOf(id) >= 0;
 }
+/* how many apps the dock shows: the number chosen in Customize > Dock, else the theme's own; never more than fit the screen at the
+   theme's tile size (TH.dockMax) */
+function dockN() {
+  var n = cfg.dockN;
+  return n >= 1 && n % 1 === 0 ? Math.min(n, TH.dockMax) : TH.dockN;
+}
 function dockIds() {
   var by = {};
   apps.forEach(function (a) {
@@ -20,21 +26,34 @@ function dockIds() {
     return by[i] && !isHidden(i);
   });
   /* a theme with room for more apps than the saved dock: the most used apps fill the rest (the saved dock is not changed) */
-  if (ids.length < TH.dockN)
+  if (ids.length < dockN())
     apps
       .filter(function (a) {
         return !a.input && a.id.indexOf('__') !== 0 && !isHidden(a.id) && ids.indexOf(a.id) < 0;
       })
       .sort(byOrder)
-      .slice(0, TH.dockN - ids.length)
+      .slice(0, dockN() - ids.length)
       .forEach(function (a) {
         ids.push(a.id);
       });
-  return ids.slice(0, TH.dockN);
+  return ids.slice(0, dockN());
 }
 function setDock(ids) {
-  cfg.dock = ids.slice(0, TH.dockN);
+  cfg.dock = ids.slice(0, dockN());
   saveCfg();
+}
+/* Customize > Dock > Number of apps: 0 is Automatic (the theme's number). The saved dock stays as it is, so with a smaller number its
+   last apps stand in the rows below, and a larger one brings them back */
+function setDockN(n) {
+  if (n) cfg.dockN = n;
+  else delete cfg.dockN;
+  saveCfg();
+}
+/* an app put into the dock or taken out of it changes the number with it: a free place would be filled again at once with the most used
+   app (dockIds), often the one just taken out */
+function resizeDock(ids) {
+  cfg.dockN = ids.length;
+  setDock(ids);
 }
 function hideApp(id) {
   cfg.hidden = (cfg.hidden || []).concat(id);

@@ -6,6 +6,7 @@ const P = require('./paths'),
   web = require('./web'),
   fetch = require('./fetch'),
   exec = require('./exec'),
+  { BUSY_TEXT: PLUGINS_BUSY } = require('./programs'),
   { cmp } = require('./version');
 
 const DEFAULT_REPO = 'LanceSandino/cleanyourtv-WebOS';
@@ -129,6 +130,13 @@ function create(ctx) {
     job = { state, message, at: Date.now() };
   };
   const busy = () => job.state === 'working';
+  // an update restarts the service, which would cut off a source's install or removal (sources.js waits for updating() in turn)
+  const pluginsBusy = () => {
+    const s = ctx.feature && ctx.feature('sources');
+    return !!(s && s.installing && s.installing());
+  };
+  let restartAt = 0; // watchPackage restarts without a job
+  const updating = () => busy() || Date.now() - restartAt < 300000;
   const serviceBuild = () => buildOf(D + '/BUILD'),
     frontendBuild = () => buildOf(D + '/app/BUILD');
   const frontendInfo = () => readJson(D + '/app/version.json', {});
@@ -232,6 +240,7 @@ function create(ctx) {
     applied = false;
   function watchPackage() {
     const now = packaged();
+    if (pluginsBusy()) return; // asked again with the next check
     if (!now || applied || busy() || now === version + ' ' + (serviceBuild() || '')) return void (seenPackage = '');
     if (now !== seenPackage) return void (seenPackage = now);
     applied = true;
@@ -240,6 +249,7 @@ function create(ctx) {
     // bootstrap.sh writes this when the new version did not start and it went back: do not try the same package again and again
     if (readText(D + '/last-error.txt').indexOf('update to ' + ver + ' failed') >= 0) return;
     console.log('updates: the installed package is service ' + now.trim() + ', this is ' + version + '; applying it');
+    restartAt = Date.now();
     exec.detached('sleep 1; sh ' + P.SERVICE_DIR + '/bootstrap.sh update ' + ver);
   }
 
@@ -327,6 +337,7 @@ function create(ctx) {
 
   // ---- the service: the system installs the package, then bootstrap.sh update restarts the service (and undoes a failed start) ----
   async function updateService(ver) {
+    if (pluginsBusy()) return setJob('error', PLUGINS_BUSY);
     setJob('working', 'Downloading service ' + ver);
     const f = D + '/tmp-service.ipk',
       name = 'com.cleanyourtv.manager_' + ver + '_all.ipk';
@@ -447,6 +458,7 @@ function create(ctx) {
     watchPackage,
     job: () => job,
     busy,
+    updating,
     tests,
     setChannel,
     updateFrontend,

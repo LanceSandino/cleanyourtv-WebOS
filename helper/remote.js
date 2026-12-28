@@ -6,7 +6,7 @@
 // The phone page and its API are a server on the LAN (port 8794) that runs only while a phone is paired or pairing is open, and that
 // answers only addresses of the home network (private ranges). Keys go to LG's own network input (com.webos.service.networkinput): the
 // keys it names through sendSpecialKey ({key: 'HOME'}), the others as Linux key codes through sendKeyCodes ({keyCode1: 103}), as seen
-// working on the owner's webOS 25 TV (Home, the arrows, the quick settings, Exit); webOS 22 has test/sendKeyCode ({keyCode: 103})
+// working on a webOS 25 TV (Home, the arrows, the quick settings, Exit); webOS 22 has test/sendKeyCode ({keyCode: 103})
 // instead, and no long press (below). The volume and mute go to LG's audio service
 // (com.webos.service.audio/master), as LG's own volume does: network input's volume keys did not reach a soundbar on eARC, the audio
 // service does (it drives the soundbar over HDMI-CEC). The pointer moves, clicks and scrolls through network input's pointer socket
@@ -36,13 +36,9 @@ const web = require('./web'),
   i18n = require('./i18n'),
   nc = require('./netcompat'),
   page = require('./remotepage'),
-  statusdata = require('./statusdata'),
-  fetch = require('./fetch');
+  statusdata = require('./statusdata');
 
-const SHOWSAPP = () => process.env.CYTV_SHOWSAPP || 'http://127.0.0.1:9000', // another address only for the tests
-  SHOWSAPP_APP = 'com.example.showsapp',
-  PLEX_APPS = ['cdp-30', 'com.beb.plxnative'];
-const PORT = +process.env.CYTV_REMOTE_PORT || 8794, // after the phone pages' ports (8766-8792; ShowsApp holds 9000 on the TV)
+const PORT = +process.env.CYTV_REMOTE_PORT || 8794, // after the phone pages' ports (8766-8792)
   PAIR_MS = 5 * 60 * 1000, // time to type the address by hand when the camera does not open it
   MAX_TRIES = 5,
   MAX_DEVICES = 10;
@@ -114,7 +110,7 @@ function create(ctx, opts) {
   const helper = () => (hubOk(String(conf().helper || '')) ? conf().helper : '');
   const tvStatus = statusdata.create(ctx); // the TV tab's read-only data
 
-  // ---- the keys on an older webOS: network input on webOS 22 (seen on the owner's 2022 TV) has no sendKeyCodes, only test/sendKeyCode
+  // ---- the keys on an older webOS: network input on webOS 22 (seen on a 2022 TV) has no sendKeyCodes, only test/sendKeyCode
   // {keyCode} with the same Linux codes, and no long press (sendLongKeyEvent); each answers "Unknown method" the first time, and the
   // older way is used from then on (a held key is then its plain press)
   const unknown = r => !!(r && r.returnValue === false && /Unknown method/.test(String(r.errorText || '')));
@@ -437,41 +433,31 @@ function create(ctx, opts) {
     );
   }
   // ---- what is on the screen, for the phone page (with every /ping): the app or the input in front (apps.js's poll, no extra call),
-  // and with ShowsApp in front what it plays (its own /api/now, as its TV page reads it). Kept two seconds. ----
+  // and what plays in it, when an add-on of that app knows (addons.js providers('watch'), now(app)). Kept two seconds. ----
   let nowCache = null,
     nowAt = 0;
-  async function showsappNow() {
-    try {
-      const r = await fetch.read(SHOWSAPP() + '/api/now', {
-        headers: { accept: 'application/json', 'X-App': 'cli' },
-        totalMs: 1500,
-        idleMs: 1500,
-        maxBytes: 512 * 1024,
-        redirects: 0,
-      });
-      const j = JSON.parse(r.body.toString('utf8')),
-        n = j && j.state && j.state.now_playing;
-      if (!n || n.known === false || typeof n.show !== 'string' || !n.show.trim()) return null;
-      const num = v => (Number.isInteger(v) && v >= 0 && v < 10000 ? v : null);
-      return {
-        show: n.show.trim().slice(0, 120),
-        season: num(n.season),
-        episode: num(n.episode),
-        title: typeof n.title === 'string' ? n.title.trim().slice(0, 160) : '',
-        state: n.player_state === 'playing' || n.player_state === 'paused' ? n.player_state : '',
-      };
-    } catch (_) {
-      return null;
-    }
-  }
-  async function plexNow() {
-    const w = ctx.feature && ctx.feature('watch'),
-      p = w && w.services && w.services.plex;
-    try {
-      return p && p.now ? await p.now() : null;
-    } catch (_) {
-      return null;
-    }
+  // what plays in that app, from the add-on it belongs to: {show, season, episode, title, state} or null; a short wait, as the phone
+  // page asks every 15 s
+  async function playingIn(app) {
+    const a = ctx.feature && ctx.feature('addons'),
+      from = (a && a.providers ? a.providers('watch') : []).filter(p => p.apps.indexOf(app) >= 0 && typeof p.part.now === 'function');
+    if (!from.length) return null;
+    let timer = null;
+    const late = new Promise(resolve => {
+      timer = setTimeout(() => resolve(null), 2000);
+    });
+    const said = Promise.resolve().then(() => from[0].part.now(app));
+    const n = await Promise.race([said, late]).catch(() => null);
+    clearTimeout(timer);
+    if (!n || typeof n.show !== 'string' || !n.show.trim()) return null;
+    const num = v => (Number.isInteger(v) && v >= 0 && v < 10000 ? v : null);
+    return {
+      show: n.show.trim().slice(0, 120),
+      season: num(n.season),
+      episode: num(n.episode),
+      title: typeof n.title === 'string' ? n.title.trim().slice(0, 160) : '',
+      state: n.state === 'playing' || n.state === 'paused' ? n.state : '',
+    };
   }
   function lastIn(app) {
     const w = ctx.feature && ctx.feature('watch');
@@ -556,7 +542,7 @@ function create(ctx, opts) {
     let out = null;
     if (c) {
       out = /** @type {any} */ ({ app: c.id, title: c.title, input: c.input || null });
-      out.playing = c.id === SHOWSAPP_APP ? await showsappNow() : PLEX_APPS.indexOf(c.id) >= 0 ? await plexNow() : null;
+      out.playing = c.input ? null : await playingIn(c.id);
       // otherwise the newest of that app's own Continue watching (Disney+, Netflix, Prime Video, Stremio, Plex without a session):
       // what was watched there last, usually what is on; said so (last: true)
       if (!out.playing && !c.input) out.playing = lastIn(c.id);

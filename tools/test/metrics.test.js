@@ -326,14 +326,16 @@ run(async () => {
   proc(10, 'dropbear', 'dropbear\0-R\0', [1003, 1011]);
   proc(11, 'WebAppMgr', '/usr/bin/WebAppMgr\0', [1002]);
   proc(process.pid, 'node', 'node\0helper.js\0', [1001, 1005, 1008, 1009]);
-  proc(12, 'showsappd', 'showsappd\0run\0', [1006]);
+  proc(12, 'showsd', 'showsd\0run\0', [1006]);
   proc(13, 'mystery', 'mystery\0', [1007]);
   proc(14, 'iconnectivity', 'x\0', [2001, 2002]);
   proc(15, 'sh', 'sh\0/media/developer/cleanyourtv/watchdog.sh\0', []);
   proc(16, 'node', 'node\0sharelog.js\0', [1010]);
   fs.mkdirSync(INITD, { recursive: true });
-  for (const n of ['10-cleanyourtv-home', '15-cleanyourtv-debloat', '60-showsapp']) put(path.join(INITD, n), '#!/bin/sh\n');
+  for (const n of ['10-cleanyourtv-home', '15-cleanyourtv-debloat', '60-shows']) put(path.join(INITD, n), '#!/bin/sh\n');
   const feats = {
+    // an installed add-on with a program of its own on the TV
+    addons: { programs: () => [{ id: 'shows', title: 'My Shows', process: 'showsd', ports: [9000] }] },
     sonos: { eventPort: () => SONOS },
     debloatcheck: {
       n: 0,
@@ -445,8 +447,8 @@ run(async () => {
     'the phone remote: on the LAN, paired phones only (IPv6 and IPv4 as one row; the connection is not a listener)'
   );
   ok(
-    port(9000).bind === 'loopback' && port(9000).tone === 'g' && /ShowsApp/.test(port(9000).what),
-    'ShowsApp bound to loopback (IPv4-mapped) is green, and not taken for the share log (8768 to 8790): ' + port(9000).what
+    port(9000).bind === 'loopback' && port(9000).tone === 'g' && /My Shows/.test(port(9000).what),
+    "an add-on's program bound to loopback (IPv4-mapped) is green, and not taken for the share log (8768 to 8790): " + port(9000).what
   );
   ok(
     port(22).tone === 'a' && /no -s/.test(port(22).how) && rep.ports.filter(p => p.port === 22).length === 1,
@@ -479,8 +481,8 @@ run(async () => {
       sv.boot.scripts[0].ours &&
       !sv.boot.scripts[2].ours &&
       sv.boot.watchdog === true &&
-      sv.showsapp.running === true,
-    'services: our parts, boot scripts (ours marked), the watchdog and ShowsApp: ' + JSON.stringify(sv.boot)
+      JSON.stringify(sv.programs) === '[{"title":"My Shows","running":true}]',
+    "services: our parts, boot scripts (ours marked), the watchdog and the add-ons' programs: " + JSON.stringify(sv.boot)
   );
   ok(
     JSON.stringify(sv.debloat.daemons) ===

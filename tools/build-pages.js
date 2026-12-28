@@ -19,14 +19,22 @@ const PAGES = [
 ];
 // the manager shows the service's own messages (update steps, sync errors): it carries the translations of texts in helper/ too
 const EXTRA = { 'manager/src': ['helper'] };
+// every .js below a folder of the repository (helper/ holds the bundled add-ons in folders)
+function scripts(d) {
+  const at = path.join(root, d);
+  return fs
+    .readdirSync(at)
+    .sort()
+    .reduce((out, f) => {
+      if (fs.statSync(path.join(at, f)).isDirectory()) return out.concat(scripts(d + '/' + f));
+      return /\.js$/.test(f) ? out.concat(path.join(at, f)) : out;
+    }, []);
+}
 const extraText = src =>
   (EXTRA[src] || [])
     .map(d =>
-      fs
-        .readdirSync(path.join(root, d))
-        .filter(f => /\.js$/.test(f))
-        .sort()
-        .map(f => fs.readFileSync(path.join(root, d, f), 'utf8'))
+      scripts(d)
+        .map(f => fs.readFileSync(f, 'utf8'))
         .join('\n')
     )
     .join('\n');
@@ -130,4 +138,4 @@ if (require.main === module) {
   }
   process.exit(stale ? 1 : 0);
 }
-module.exports = { build, PAGES, langs, english, usedIn, plain, filled };
+module.exports = { build, PAGES, langs, english, usedIn, plain, filled, scripts };

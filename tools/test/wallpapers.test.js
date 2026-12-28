@@ -46,7 +46,7 @@ run(async () => {
   );
 
   const config = memoryConfig({});
-  // the photo feed part (photofeed.js) as a stand-in: the phone page only passes the setup code on and shows the status
+  // the photo feed add-on as a stand-in: the phone page only passes the setup code on and shows the status
   const famCalls = [];
   const famStub = {
     status: () => ({ configured: famCalls.length > 0, host: 'photos.lan', photos: 7 }),
@@ -70,6 +70,14 @@ run(async () => {
   ok(r.j.total === 0 && r.j.size === '4k' && !r.j.immich.configured, 'no photos at first; the picture size is 4K');
 
   // ---- the phone page ----
+  // the photo feed add-on switched off: none of its photos, and the phone page's calls say so
+  {
+    const none = W.create({ config, feature: () => null });
+    const l = await call(none, '/api/wallpapers/list');
+    const gone = await call(none, '/api/wallpapers/photo/f/c3d4');
+    ok(l.j.photos.length === 0 && gone.code === 404, 'without the photo feed add-on there are no feed photos');
+  }
+
   r = await call(wp, '/api/wallpapers/pair', 'POST', {});
   let code = r.j.code;
   ok(

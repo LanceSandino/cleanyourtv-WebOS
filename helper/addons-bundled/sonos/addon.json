@@ -1,0 +1,10 @@
+{
+  "id": "sonos",
+  "name": "Sonos volume",
+  "version": "1.0.0",
+  "kind": "service",
+  "description": "The Sonos soundbar's volume on screen, over any app (off until switched on in More).",
+  "entry": { "service": "service.js" },
+  "permissions": [],
+  "routes": ["/api/sonos/"]
+}

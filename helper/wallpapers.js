@@ -16,7 +16,8 @@ const P = require('./paths'),
   web = require('./web'),
   i18n = require('./i18n'),
   fetch = require('./fetch'),
-  nc = require('./netcompat');
+  nc = require('./netcompat'),
+  { imageType } = require('./imagetype');
 
 const DIR = P.D + '/wallpapers',
   UP = DIR + '/upload',
@@ -29,13 +30,6 @@ const PAIR_PORT = +process.env.CYTV_WALL_PORT || 8791, // after the Share-log pa
 const ID = /^[a-f0-9]{16}$/,
   ASSET = /^[0-9a-f-]{36}$/i;
 
-// what a file is, from its first bytes: only JPEG, PNG and WebP are kept
-function imageType(b) {
-  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg';
-  if (b.length > 8 && b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
-  if (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'webp';
-  return '';
-}
 const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
 function create(ctx) {
@@ -307,7 +301,7 @@ function create(ctx) {
   }
 
   // ---- what the TV shows ----
-  // the photo feed (photofeed.js), when one is set up: its photos are Wallpapers photos too, fetched one at a time when shown
+  // the photo feed (the photofeed add-on), when it runs and is set up: its photos are Wallpapers photos too, fetched one at a time when shown
   const feedPart = () => (ctx.feature ? ctx.feature('photofeed') : null);
   function list() {
     const f = feedPart();
@@ -444,7 +438,7 @@ function create(ctx) {
       }
       const b = await web.body(req, 16384);
       if (u === '/api/upload/delete') return json({ ok: removeUpload(String(b.id || '')) });
-      // the photo feed for the screensaver (photofeed.js): the setup code is pasted here, it is too long for a remote
+      // the photo feed for the screensaver (the photofeed add-on): the setup code is pasted here, it is too long for a remote
       if (u === '/api/photofeed/setup') return json(feed ? await feed.setup(String(b.code || '')) : { error: 'not available' });
       if (u === '/api/photofeed/disconnect') return json(feed ? feed.disconnect() : { error: 'not available' });
       if (u === '/api/immich/connect') return json(await connect(String(b.url || ''), String(b.key || '')));
@@ -574,7 +568,7 @@ function tab(n){['tu','ti','tf'].forEach(function(b,i){$(b).className=i===n?'on'
 $('tu').onclick=function(){tab(0)};
 $('ti').onclick=function(){tab(1);if(S.immich&&S.immich.configured){loadAlbums();loadPhotos()}};
 $('tf').onclick=function(){tab(2);famState()};
-function famState(){var f=S.photoFeed;$('fst').innerHTML='';if(!f)return;var p=document.createElement('p');
+function famState(){var f=S.photoFeed;$('tf').style.display=f?'':'none';$('fst').innerHTML='';if(!f)return;var p=document.createElement('p');
  p.textContent=f.configured?fm('Connected to %s · %d photos · last read %s',f.host,f.photos,ago(f.lastSync))+(f.error?' · '+t(f.error):''):t('Not set up.');$('fst').appendChild(p);$('fd').className=f.configured?'':'hide'}
 $('fs').onclick=function(){msg(t('Checking the setup code…'));api('photofeed/setup',{code:$('fc').value}).then(function(r){if(r.error)return msg(t(r.error),1);$('fc').value='';msg(fm('Connected: %d photos in the feed.',r.photos));state().then(famState)})};
 $('fd').onclick=function(){if(confirm(t('Disconnect the photo feed? Its photos are removed from the TV.')))api('photofeed/disconnect',{}).then(function(){msg(t('Photo feed disconnected.'));state().then(famState)})};
@@ -587,7 +581,7 @@ $('as').onclick=function(){var ids=[].map.call($('al').querySelectorAll('input:c
 $('isy').onclick=function(){api('immich/sync',{}).then(function(){msg(t('Syncing…'));setTimeout(state,1500)})};
 $('idc').onclick=function(){if(confirm(t('Disconnect Immich? Its photos are removed from the TV.')))api('immich/disconnect',{}).then(function(){$('albox').className='hide';$('iphb').className='hide';msg(t('Immich disconnected.'));state()})};
 $('go').onclick=function(){code=$('code').value.trim();state().catch(function(){})};
-var h=(location.hash||'').slice(1).split(':');code=h[0];if(/^\\d{6}$/.test(code))state().then(function(){if(h[1]==='feed')$('tf').onclick()}).catch(function(){});else showLogin();
+var h=(location.hash||'').slice(1).split(':');code=h[0];if(/^\\d{6}$/.test(code))state().then(function(){if(h[1]==='feed'&&S.photoFeed)$('tf').onclick()}).catch(function(){});else showLogin();
 `;
 function phonePage(lang) {
   const T = s => web.esc(i18n.tr(lang, s));
@@ -619,7 +613,7 @@ button.p,label.b{background:#f5f6f8;color:#111;font-weight:600;border:0}input,te
 <div id=iphb class=hide><h2>${T('Synced photos')} <small>${T('tap to hide or show one')}</small></h2><div class=grid id=ipg></div></div>
 <button id=isy>${T('Sync now')}</button><button id=idc>${T('Disconnect Immich')}</button></section>
 <section id=fa class=hide>
-<p>${T('The screensaver shows the photo feed one photo at a time; the TV keeps only the next few. Paste the setup code from the server that offers the feed (in photo-server: Admin > Photo feeds).')}</p>
+<p>${T('The screensaver shows the photo feed one photo at a time; the TV keeps only the next few. Paste the setup code from the server that offers the feed.')}</p>
 <textarea id=fc rows=5 placeholder="cyfp1.…" autocomplete=off autocapitalize=off spellcheck=false></textarea>
 <button class=p id=fs>${T('Check and save')}</button><div id=fst></div><button id=fd class=hide>${T('Disconnect the photo feed')}</button></section></div>
 ` +

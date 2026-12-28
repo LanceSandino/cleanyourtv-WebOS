@@ -48,6 +48,19 @@ run(async () => {
   );
   ok(r.out.indexOf('secret-') < 0 && !r.j.config.watchAccounts, "the launcher never gets Plex's or Stremio's keys");
   ok(
+    JSON.stringify(r.j.config.photoFeed) === '{"photos":0,"off":true}',
+    'without the photo feed add-on the launcher gets no photos and that it is off'
+  );
+  {
+    const on = req('apps').create({
+      config,
+      luna: async () => ({ returnValue: true, apps: [] }),
+      version: '1.6.0',
+      feature: n => (n === 'photofeed' ? { count: () => 4 } : null),
+    });
+    ok(JSON.stringify((await call(on, '/api/apps')).j.config.photoFeed) === '{"photos":4}', 'with it, how many photos there are');
+  }
+  ok(
     !r.j.config.sonos && r.out.indexOf('192.0.2.44') < 0 && r.out.indexOf('RINCON') < 0,
     "the launcher never gets the Sonos settings (the speaker's address): it reads none of them"
   );
