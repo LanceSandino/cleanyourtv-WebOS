@@ -211,3 +211,18 @@ commit_ref: "feature/plugins (the commit that adds this entry)"
 author: "Lance Sandino"
 timestamp: "2026-12-28T07:20:00Z"
 ```
+
+```yaml
+id: CU-20261228-30
+type: test
+title: "The tests' fixed ports are outside the range Linux gives to outgoing connections"
+description: "The phone pages and the service listened on 38765 and 38791 to 38794 in the tests; an outgoing connection could hold one of them, and
+  the dev build then failed in cards.test.js. They are 18765 and 18791 to 18794 now.
+  Three checks of sources.test.js that need Linux's /proc are skipped, and say so, where there is none."
+impact: none
+affected_modules: ["tools/test/lib.js", "tools/test/api.test.js", "tools/test/sources.test.js"]
+related_tests: ["tools/test/cards.test.js", "tools/test/api.test.js"]
+commit_ref: "feature/test-ports (the commit that adds this entry)"
+author: "Lance Sandino"
+timestamp: "2026-12-28T07:10:00Z"
+```

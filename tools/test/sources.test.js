@@ -433,8 +433,12 @@ run(async () => {
   };
   await cutOff('2.0.0');
   const note = marker();
-  ok(note.version === '2.0.0' && note.source === key && note.pid > 1 && !!note.start, 'the marker names the version and the script');
-  ok(programs.running(), 'the script of the killed service still runs');
+  // whose process it is, is read from Linux's /proc: the TV has it, a Mac does not
+  const okProc = fs.existsSync('/proc/self/stat')
+    ? ok
+    : (_, name) => process.stdout.write('skip ' + name.split(':')[0] + ' (needs /proc)\n');
+  okProc(note.version === '2.0.0' && note.source === key && note.pid > 1 && !!note.start, 'the marker names the version and the script');
+  okProc(programs.running(), 'the script of the killed service still runs');
 
   // CleanYourTV's own updater, without the service, leaves it alone
   const release = await serve((q, res) => {
@@ -456,7 +460,7 @@ run(async () => {
     )
   );
   release.server.close();
-  ok(/ERROR A plugin is being installed/.test(self) && !/downloading/.test(self), 'selfupdate.js waits for a plugin: ' + self);
+  okProc(/ERROR A plugin is being installed/.test(self) && !/downloading/.test(self), 'selfupdate.js waits for a plugin: ' + self);
 
   await restart();
   ok(!programs.running() && !/late/.test(data('demo', 'log')), 'the script was ended');
